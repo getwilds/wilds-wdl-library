@@ -1536,6 +1536,62 @@ FASTA
   }
 }
 
+task create_test_alphafold3_json {
+  meta {
+    author: "WILDS Team"
+    email: "wilds@fredhutch.org"
+    description: "Create a minimal AlphaFold 3 input JSON containing a short peptide for testing structure prediction"
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        test_json: "AlphaFold 3 input JSON describing a single-chain protein job (Trp-cage miniprotein, 20 residues)"
+    }
+  }
+
+  parameter_meta {
+    cpu_cores: "Number of CPU cores to use"
+    memory_gb: "Memory allocation in GB for the task"
+    docker_image: "Docker image to use for this task"
+  }
+
+  input {
+    Int cpu_cores = 1
+    Int memory_gb = 2
+    String docker_image = "ubuntu:22.04"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    # Trp-cage miniprotein (20 residues) - one of the smallest known folding proteins
+    cat > test_alphafold3_input.json <<'JSON'
+{
+  "name": "test_trpcage",
+  "modelSeeds": [1],
+  "sequences": [
+    {
+      "protein": {
+        "id": "A",
+        "sequence": "NLYIQWLKDGGPSSGRPPPS"
+      }
+    }
+  ],
+  "dialect": "alphafold3",
+  "version": 4
+}
+JSON
+  >>>
+
+  output {
+    File test_json = "test_alphafold3_input.json"
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
 task download_glimpse2_genetic_map {
   meta {
     author: "Taylor Firman"
