@@ -5,23 +5,26 @@ library(lubridate)
 library(readr)
 library(purrr)
 library(tidyr)
+library(terra)
+library(sf)
+library(cli)
 
 option_list <- list(
-  make_option("--inputs", dest="inputs", type="character", help="Comma-separated list of daily extract CSVs"),
-  make_option("--pctile", dest="pctile", type="numeric", default=0.90, help="Percentile for smoke-wave threshold"),
-  make_option("--min_days", dest="min_days", type="integer", default=2, help="Min days for smoke wave"),
-  make_option("--weekly_threshold", dest="weekly_threshold", type="numeric", default=5, help="Weekly mean threshold for counting high-exposure weeks"),
-  make_option("--lag_years", dest="lag_years", type="integer", default=3, help="Number of prior years averaged for the lagged annual mean"),
+  make_option("--wuiinputs", dest="wuiinputs", type="character", help="File name for the WUI dataset"),
+  make_option("--inputs", dest = "inputs", type = "character", help = "File name for the patient dataset")
+  make_option("--buffers", dest="buffers", type="numeric", default=2500, help="Default buffer distance"),
   make_option("--out", dest="out", type="character", help="Output CSV path")
 )
 opt <- parse_args(OptionParser(option_list=option_list))
+
+ALBERS <- "ESRI:102003"
 
 calculate_wui_proportions <- function(
     buffers,
     wui,
     id_col,
     year_cols,
-    area_crs = albers
+    area_crs = ALBERS
   ) {
     
     # Keep only the buffer identifier and geometry.
@@ -135,10 +138,22 @@ calculate_wui_proportions <- function(
       ) %>%
       ungroup() %>%
       select(
-        buffer_id, year, wui_code, wui_class,
+        buffer_id, year, wui_code, wui_class, # nolint
         area_m2, buffer_area_m2, classified_area_m2,
-        coverage_prop, prop_buffer, prop_classified
+        coverage_prop, prop_buffer, prop_classified # nolint
       )
     
     return(result)
   }
+
+input_files <- trimws(unlist(strsplit(opt$inputs, ",")))
+daily_df <- map_df(input_files, function(f) read_csv(f, show_col_types = FALSE))
+
+# Metrics are computed separately for each buffer distance
+final_metrics <- daily_df %>%
+  group_split(buffer_m) %>%
+  map_df(function(d) {
+    res <- calculate_wui_proportions(opt$buffers, opt$inputs, "patientID")
+    res$buffer_m <- d$buffer_m[1]
+    res
+  })

@@ -25,7 +25,7 @@ task extract_raster {
         }
     ]
     description: "Extract a value or statistic from a single raster for a set of points or buffers"
-    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-geolink/ww-geolink.wdl"
+    url: "https://raw.githubusercontent.com/Malia-T/wilds-wdl-library/refs/heads/main/modules/ww-geolink/ww-geolink.wdl"
     outputs: {
       result_csv: "CSV file containing extracted values"
     }
