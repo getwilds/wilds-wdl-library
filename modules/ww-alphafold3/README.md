@@ -142,6 +142,8 @@ The HPC test workflow automatically:
 
 At Fred Hutch, the parameters and databases are available at `/shared/biodata/alphafold3` on the Chorus partition. The Fred Hutch SciWiki page for [AlphaFold 3](https://sciwiki.fredhutch.org/compdemos/alphafold3/) describes requesting 2 or 4 GPUs, a maximum of 8 CPUs per task, and up to 1024 GB of memory for large jobs. Adjust `cpu_cores` and `memory_gb` accordingly.
 
+The repository's Sprocket HPC configuration ([`.github/configs/sprocket-hpc.toml`](../../.github/configs/sprocket-hpc.toml)) routes GPU tasks to the `chorus` partition, which is what lets `testrun_hpc.wdl` see the shared weights and databases.
+
 ## Docker Container
 
 This module uses the `getwilds/alphafold3:3.0.5` container image, which includes:

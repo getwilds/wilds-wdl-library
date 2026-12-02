@@ -84,10 +84,11 @@ task validate_outputs {
       validation_passed=false
     fi
 
-    ranking_count=$(find af3_output/ -name "ranking_scores.csv" 2>/dev/null | wc -l)
+    # AlphaFold 3 prefixes this file with the job name (e.g. test_trpcage_ranking_scores.csv)
+    ranking_count=$(find af3_output/ -name "*ranking_scores.csv" 2>/dev/null | wc -l)
     echo "Ranking score files: ${ranking_count}" >> validation_report.txt
     if [ "${ranking_count}" -eq 0 ]; then
-      echo "WARNING: No ranking_scores.csv found" >> validation_report.txt
+      echo "WARNING: No *ranking_scores.csv found" >> validation_report.txt
       validation_passed=false
     fi
 
