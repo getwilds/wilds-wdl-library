@@ -64,7 +64,6 @@ task jcast {
   String gmm_flag = if use_gmm then "-m" else ""
   String canonical_flag = if write_canonical then "-c" else ""
   String splice_flag = if splice_types != "" then "-s " + splice_types else ""
-  String uniprot_flag = if defined(uniprot_fasta) then "--uniprot " + select_first([uniprot_fasta]) else ""
 
   command <<<
     set -eo pipefail
@@ -102,7 +101,7 @@ task jcast {
       ~{gmm_flag} \
       ~{canonical_flag} \
       ~{splice_flag} \
-      ~{uniprot_flag}
+      ~{"--uniprot " + uniprot_fasta}
 
     echo "JCAST completed successfully"
 
