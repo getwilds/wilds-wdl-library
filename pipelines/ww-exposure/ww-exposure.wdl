@@ -39,7 +39,7 @@ workflow exposure_linkage {
     patient_csv_s3: "S3 URI of the patient coordinates CSV (optional if local file provided)"
     rasters_local: "Local array of TIF files (optional if S3 URIs provided)"
     rasters_manifest_s3: "Array of S3 URIs for the TIF files (optional if local files provided)"
-    buffer_distances: "Array of buffer radii in meters (e.g., [0.0, 1000.0, 5000.0])"
+    buffer_distances: "Buffer radius in meters for each raster, in the same order and of the same length as the rasters array (e.g., [1000.0, 1000.0, 5000.0]); 0.0 = point extraction"
     aws_config: "AWS config file for S3 access"
     aws_creds: "AWS credentials file for S3 access"
   }
@@ -49,7 +49,7 @@ workflow exposure_linkage {
     String? patient_csv_s3
     Array[File]? rasters_local
     Array[String]? rasters_manifest_s3
-    Array[Float] buffer_distances = [0.0, 1000.0, 5000.0, 10000.0]
+    Array[Float] buffer_distances
     File? aws_config
     File? aws_creds
   }
@@ -78,18 +78,17 @@ workflow exposure_linkage {
   # Normalize raster input
   Array[File] final_rasters = select_first([rasters_local, download_raster.downloaded_file])
 
-  # 3. Parallel extraction: one task per raster per buffer distance
-  scatter (raster in final_rasters) {
-    scatter (dist in buffer_distances) {
-      call ww_geolink.extract_raster { input:
-          points_csv = final_patient_file,
-          raster_tif = raster,
-          buffer_dist = dist
-      }
+  # 3. Parallel extraction: one task per raster, each with its own buffer distance
+  # (zip requires buffer_distances and final_rasters to have the same length)
+  scatter (pair in zip(final_rasters, buffer_distances)) {
+    call ww_geolink.extract_raster { input:
+        points_csv = final_patient_file,
+        raster_tif = pair.left,
+        buffer_dist = pair.right
     }
   }
 
-  Array[File] all_extracts = flatten(extract_raster.result_csv)
+  Array[File] all_extracts = extract_raster.result_csv
 
   # 4. Compute annual wildfire metrics
   call ww_geolink.compute_wildfire_metrics { input:

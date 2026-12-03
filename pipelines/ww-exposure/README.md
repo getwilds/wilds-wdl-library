@@ -6,7 +6,7 @@ A WILDS WDL pipeline for massively parallel environmental exposure linkage, repl
 
 ## Overview
 
-This pipeline links patient coordinates to a large library of environmental rasters (e.g. daily PM2.5 or wildfire smoke). A nested scatter extracts values for every combination of raster and buffer distance in parallel, then computes annual exposure metrics and joins everything into a single wide-format dataset.
+This pipeline links patient coordinates to a large library of environmental rasters (e.g. daily PM2.5 or wildfire smoke). A scatter extracts values from each raster in parallel, using a per-raster buffer distance, then computes annual exposure metrics and joins everything into a single wide-format dataset.
 
 **Complexity level:** Basic (2 modules)
 
@@ -17,7 +17,7 @@ This pipeline is part of the [WILDS WDL Library](https://github.com/getwilds/wil
 ## Pipeline Steps
 
 1. **Optional S3 download** (using `ww-aws-sso` module): downloads the patient CSV and/or rasters from S3.
-2. **Parallel extraction** (using `ww-geolink` module): one `extract_raster` task per raster per buffer distance.
+2. **Parallel extraction** (using `ww-geolink` module): one `extract_raster` task per raster, each with its own buffer distance.
 3. **Metric calculation** (using `ww-geolink` module): `compute_wildfire_metrics` computes annual metrics per patient and buffer distance.
 4. **Final join** (using `ww-geolink` module): `join_exposures` aggregates all extracts and metrics into one row per patient.
 
@@ -48,9 +48,11 @@ Provide the patient file and the rasters either locally or via S3. If both a loc
     "/path/to/pm25_2020-01-01.tif",
     "/path/to/pm25_2020-01-02.tif"
   ],
-  "exposure_linkage.buffer_distances": [0.0, 1000.0, 5000.0]
+  "exposure_linkage.buffer_distances": [1000.0, 5000.0]
 }
 ```
+
+`buffer_distances` takes one radius per raster, in the same order and of the same length as the raster array (`rasters_local` or `rasters_manifest_s3`). In the example above, the first raster is extracted with a 1000 m buffer and the second with a 5000 m buffer. The pipeline fails if the two arrays differ in length.
 
 For S3 inputs, replace `patient_csv` and `rasters_local` with `patient_csv_s3` and `rasters_manifest_s3`, and optionally provide `aws_config` and `aws_creds` for private buckets (public buckets are accessed without signing).
 
@@ -75,7 +77,7 @@ sprocket run ww-exposure.wdl inputs.json
 | `patient_csv_s3` | S3 URI of the patient CSV | String | One of `patient_csv` or `patient_csv_s3` | - |
 | `rasters_local` | Local TIF rasters | Array[File] | One of `rasters_local` or `rasters_manifest_s3` | - |
 | `rasters_manifest_s3` | S3 URIs of TIF rasters | Array[String] | One of `rasters_local` or `rasters_manifest_s3` | - |
-| `buffer_distances` | Radii in meters (0.0 = point extraction) | Array[Float] | No | `[0.0, 1000.0, 5000.0, 10000.0]` |
+| `buffer_distances` | Buffer radius in meters for each raster, same order and length as the rasters array (0.0 = point extraction) | Array[Float] | Yes | - |
 | `aws_config` | AWS config file for S3 access | File | No | - |
 | `aws_creds` | AWS credentials file for S3 access | File | No | - |
 
@@ -83,14 +85,14 @@ sprocket run ww-exposure.wdl inputs.json
 
 | Output | Description |
 |--------|-------------|
-| `final_dataset` | Wide-format CSV with the base patient data joined to one column per raster and buffer distance, plus annual exposure metrics per year and buffer distance |
+| `final_dataset` | Wide-format CSV with the base patient data joined to one column per raster (extracted at its assigned buffer distance), plus annual exposure metrics per year and buffer distance |
 
 ## Resource Considerations
 
 This pipeline creates a large number of small tasks:
-- **Task count**: the number of extraction tasks is the number of rasters multiplied by the number of buffer distances. For 100 rasters and 4 buffers, 400 tasks are launched.
+- **Task count**: one extraction task is launched per raster. For 100 rasters, 100 tasks are launched.
 - **Disk I/O**: ensure the underlying filesystem can handle many concurrent reads from S3 or shared storage.
-- **Final join**: `join_exposures` produces one column per raster and buffer, so very large raster libraries yield very wide tables.
+- **Final join**: `join_exposures` produces one column per raster, so very large raster libraries yield very wide tables.
 
 ## Pipeline Testing
 

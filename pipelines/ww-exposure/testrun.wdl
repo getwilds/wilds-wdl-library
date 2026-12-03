@@ -19,7 +19,7 @@ workflow exposure_example {
   call ww_exposure.exposure_linkage { input:
       patient_csv = generate_test_geodata.patient_csv,
       rasters_local = generate_test_geodata.test_rasters,
-      buffer_distances = [0.0, 1000.0]
+      buffer_distances = [0.0, 1000.0, 5000.0]
   }
 
   output {

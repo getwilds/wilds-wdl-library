@@ -9,7 +9,7 @@
     "s3://your-bucket/rasters/raster_daily_1.tif",
     "s3://your-bucket/rasters/raster_daily_2.tif"
   ],
-  "exposure_linkage.buffer_distances": [0.0, 1000.0, 5000.0, 10000.0],
+  "exposure_linkage.buffer_distances": [1000.0, 1000.0],
   "exposure_linkage.aws_config": "/path/to/.aws/config",
   "exposure_linkage.aws_creds": "/path/to/.aws/credentials"
 }
