@@ -31,6 +31,7 @@ task jcast {
     rmats_directory: "Directory containing rMATS output files (can be uncompressed or a .tar, .tar.gz, or .zip)"
     gtf_file: "Ensembl GTF annotation file for the reference genome"
     genome_fasta: "Reference genome FASTA file (should be unmasked - no N characters)"
+    uniprot_fasta: "Optional UniProt FASTA (e.g. Swiss-Prot with isoforms) used for canonical sequences. If omitted, JCAST queries the UniProt API for every gene, which can fail on API outages or rate limits"
     output_name: "Prefix for output file names (default: jcast_output)"
     min_read_count: "Minimum skipped junction read count for translation (default: 1)"
     use_gmm: "Use Gaussian mixture model for read count cutoff determination (default: false)"
@@ -47,6 +48,7 @@ task jcast {
     File rmats_directory
     File gtf_file
     File genome_fasta
+    File? uniprot_fasta
     String output_name = "jcast_output"
     Int min_read_count = 1
     Boolean use_gmm = false
@@ -56,12 +58,13 @@ task jcast {
     String splice_types = ""
     Int cpu_cores = 2
     Int memory_gb = 8
-    String docker_image = "getwilds/jcast:0.3.5"
+    String docker_image = "getwilds/jcast:0.4.0"
   }
 
   String gmm_flag = if use_gmm then "-m" else ""
   String canonical_flag = if write_canonical then "-c" else ""
   String splice_flag = if splice_types != "" then "-s " + splice_types else ""
+  String uniprot_flag = if defined(uniprot_fasta) then "--uniprot " + select_first([uniprot_fasta]) else ""
 
   command <<<
     set -eo pipefail
@@ -98,13 +101,15 @@ task jcast {
       -q ~{qvalue_min} ~{qvalue_max} \
       ~{gmm_flag} \
       ~{canonical_flag} \
-      ~{splice_flag}
+      ~{splice_flag} \
+      ~{uniprot_flag}
 
     echo "JCAST completed successfully"
 
     # JCAST creates a nested directory structure: {output_name}/jcast_{timestamp}/*.fasta
     # Combine all protein sequence FASTA files into a single output
-    find "~{output_name}" -name "*.fasta" -exec cat {} + > "~{output_name}_combined.fasta" 2>/dev/null || \
+    # (exclude the merged UniProt reference FASTA that --uniprot writes, which is not a splice-derived result)
+    find "~{output_name}" -name "*.fasta" ! -name "jcast_uniprot_merged.fasta" -exec cat {} + > "~{output_name}_combined.fasta" 2>/dev/null || \
     touch "~{output_name}_combined.fasta"
 
     echo "Combined FASTA sequences: $(grep -c '^>' "~{output_name}_combined.fasta" || echo 0)"

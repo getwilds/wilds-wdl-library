@@ -1878,7 +1878,8 @@ task download_jcast_test_data {
     outputs: {
         rmats_output: "Tarball containing rMATS output files for JCAST testing",
         gtf_file: "Ensembl GTF annotation file (human chr15) required by JCAST",
-        genome_fasta: "Ensembl genome FASTA file (human chr15) required by JCAST"
+        genome_fasta: "Ensembl genome FASTA file (human chr15) required by JCAST",
+        uniprot_fasta: "Swiss-Prot human FASTA with isoforms (chr15 subset) for JCAST --uniprot, avoiding live UniProt API calls"
     }
   }
 
@@ -1898,7 +1899,8 @@ task download_jcast_test_data {
     set -eo pipefail
 
     # Base URL for JCAST test data
-    BASE_URL="https://raw.githubusercontent.com/ed-lau/jcast/master/tests/data"
+    # Pinned to the v0.4.0 tag so the test data cannot change under us
+    BASE_URL="https://raw.githubusercontent.com/ed-lau/jcast/v0.4.0/tests/data"
 
     # Create directory for rMATS test data
     mkdir -p rmats_test_output
@@ -1930,6 +1932,12 @@ task download_jcast_test_data {
       "${BASE_URL}/genome/Homo_sapiens.GRCh38.dna.chromosome.15.fa.gz"
     gunzip test_reference.fa.gz
 
+    # Download UniProt FASTA (CC BY 4.0, UniProt Consortium) so JCAST does not call the UniProt API
+    echo "Downloading UniProt FASTA..."
+    wget -q --no-check-certificate -O "uniprot_chr15.fasta.gz" \
+      "${BASE_URL}/uniprot/uniprot_sprot_human_isoforms_chr15_2026_04.fasta.gz"
+    gunzip uniprot_chr15.fasta.gz
+
     echo "Test data preparation complete"
     ls -la
   >>>
@@ -1938,6 +1946,7 @@ task download_jcast_test_data {
     File rmats_output = "rmats_test_output.tar.gz"
     File gtf_file = "test_reference.gtf"
     File genome_fasta = "test_reference.fa"
+    File uniprot_fasta = "uniprot_chr15.fasta"
   }
 
   runtime {

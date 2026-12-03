@@ -8,7 +8,7 @@ version 1.0
 
 import "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-star/ww-star.wdl" as star_tasks
 import "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-rmats-turbo/ww-rmats-turbo.wdl" as rmats_tasks
-import "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-jcast/ww-jcast.wdl" as jcast_tasks
+import "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/fix-jcast-uniprot-api/modules/ww-jcast/ww-jcast.wdl" as jcast_tasks
 
 struct SampleInfo {
     String name
@@ -53,6 +53,7 @@ workflow splicing_proteomics {
     rmats_anchor_length: "Minimum nucleotides at junction ends for rMATS (default: 1)"
     rmats_novel_splice_sites: "Enable detection of unannotated splice sites in rMATS (default: false)"
     rmats_cstat: "Cutoff splicing difference for rMATS statistical testing (default: 0.0001)"
+    jcast_uniprot_fasta: "Optional UniProt FASTA (e.g. Swiss-Prot with isoforms) for JCAST canonical sequences. If omitted, JCAST queries the UniProt API per gene (default: none)"
     jcast_min_read_count: "Minimum junction read count for JCAST translation (default: 1)"
     jcast_qvalue_min: "Minimum FDR q-value threshold for JCAST (default: 0)"
     jcast_qvalue_max: "Maximum FDR q-value threshold for JCAST (default: 1)"
@@ -77,6 +78,7 @@ workflow splicing_proteomics {
     Int rmats_anchor_length = 1
     Boolean rmats_novel_splice_sites = false
     Float rmats_cstat = 0.0001
+    File? jcast_uniprot_fasta
     Int jcast_min_read_count = 1
     Float jcast_qvalue_min = 0
     Float jcast_qvalue_max = 1
@@ -152,6 +154,7 @@ workflow splicing_proteomics {
       rmats_directory = rmats.output_directory,
       gtf_file = reference_genome.gtf,
       genome_fasta = reference_genome.fasta,
+      uniprot_fasta = jcast_uniprot_fasta,
       output_name = output_prefix + "_jcast",
       min_read_count = jcast_min_read_count,
       qvalue_min = jcast_qvalue_min,

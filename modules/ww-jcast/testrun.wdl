@@ -14,6 +14,7 @@ workflow jcast_example {
       rmats_directory = download_jcast_test_data.rmats_output,
       gtf_file = download_jcast_test_data.gtf_file,
       genome_fasta = download_jcast_test_data.genome_fasta,
+      uniprot_fasta = download_jcast_test_data.uniprot_fasta,
       output_name = "test_jcast",
       min_read_count = 1,
       qvalue_min = 0,
