@@ -825,7 +825,7 @@ call glimpse2_tasks.glimpse2_phase {
 
 ### download_jcast_test_data
 
-Downloads example rMATS output files and Ensembl reference data for JCAST alternative splicing proteomics testing. These files are downloaded from the official JCAST repository.
+Downloads example rMATS output files, Ensembl reference data, and a UniProt FASTA for JCAST alternative splicing proteomics testing. These files are downloaded from the official JCAST repository (pinned to the `v0.4.0` tag).
 
 **Use Case**: When testing the ww-jcast module for alternative splicing proteomics, you need rMATS output files containing splice junction information, along with Ensembl-format GTF and genome FASTA files. JCAST specifically requires Ensembl GTF format (with `transcript_type` attribute), which differs from UCSC/RefSeq formats.
 
@@ -838,8 +838,9 @@ Downloads example rMATS output files and Ensembl reference data for JCAST altern
 - `rmats_output` (File): Tarball containing rMATS output files (SE.MATS.JC.txt, MXE.MATS.JC.txt, RI.MATS.JC.txt, A3SS.MATS.JC.txt, A5SS.MATS.JC.txt)
 - `gtf_file` (File): Ensembl GTF annotation file (human chromosome 15, GRCh38.89)
 - `genome_fasta` (File): Ensembl genome FASTA file (human chromosome 15, GRCh38)
+- `uniprot_fasta` (File): Swiss-Prot human FASTA with isoforms (chromosome 15 subset, UniProt release 2026_04). Pass it to `ww-jcast` as `uniprot_fasta` so JCAST does not query the UniProt API
 
-**Data Source**: https://github.com/ed-lau/jcast/tree/master/tests/data
+**Data Source**: https://github.com/ed-lau/jcast/tree/v0.4.0/tests/data. UniProt data are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), (c) The UniProt Consortium.
 
 **Example Usage**:
 ```wdl
@@ -851,7 +852,8 @@ call jcast_tasks.jcast {
   input:
     rmats_directory = download_jcast_test_data.rmats_output,
     gtf_file = download_jcast_test_data.gtf_file,
-    genome_fasta = download_jcast_test_data.genome_fasta
+    genome_fasta = download_jcast_test_data.genome_fasta,
+    uniprot_fasta = download_jcast_test_data.uniprot_fasta
 }
 ```
 
