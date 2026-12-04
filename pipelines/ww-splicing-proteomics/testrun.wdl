@@ -67,6 +67,7 @@ workflow splicing_proteomics_example {
       star_memory_gb = 6,  # Reduced for local laptop testing
       rmats_cpu = 2,
       rmats_memory_gb = 4,
+      jcast_uniprot_fasta = download_jcast_test_data.uniprot_fasta,
       jcast_cpu = 2,
       jcast_memory_gb = 4
   }
