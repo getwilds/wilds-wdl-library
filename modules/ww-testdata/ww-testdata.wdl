@@ -49,13 +49,23 @@ task download_ref_data {
     # Fall back to the whole-genome bigZips FASTA for assemblies that don't ship
     # per-chromosome files (e.g. dm6, sacCer3) — extract the requested chromosome
     # via samtools faidx after downloading.
-    if wget -q --spider "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/chromosomes/~{chromo}.fa.gz"; then
-      wget --tries=5 --waitretry=10 --retry-connrefused -q -O "~{chromo}.fa.gz" "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/chromosomes/~{chromo}.fa.gz"
+    # The probe retries timeouts and 5xx errors (wget does not retry a 404), so a flaky
+    # server does not trigger the much larger whole-genome fallback; only a 404 does.
+    # If the probe itself hits the hard time limit (exit 124), fail instead of falling back.
+    PROBE_RC=0
+    timeout 120 wget -q --spider --tries=3 --waitretry=5 --timeout=30 --retry-connrefused \
+      "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/chromosomes/~{chromo}.fa.gz" || PROBE_RC=$?
+    if [ "$PROBE_RC" -eq 124 ]; then
+      echo "ERROR: probe for ~{version}/~{chromo} timed out; not falling back to the whole-genome download" >&2
+      exit 1
+    fi
+    if [ "$PROBE_RC" -eq 0 ]; then
+      timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q -O "~{chromo}.fa.gz" "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/chromosomes/~{chromo}.fa.gz"
       gunzip "~{chromo}.fa.gz"
       mv "~{chromo}.fa" temp.fa
     else
       echo "No per-chromosome FASTA for ~{version}/~{chromo}; falling back to whole-genome bigZips download"
-      wget --tries=5 --waitretry=10 --retry-connrefused -q -O "~{version}.fa.gz" "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/bigZips/~{version}.fa.gz"
+      timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q -O "~{version}.fa.gz" "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/bigZips/~{version}.fa.gz"
       gunzip "~{version}.fa.gz"
       samtools faidx "~{version}.fa"
       samtools faidx "~{version}.fa" "~{chromo}" > temp.fa
@@ -79,7 +89,7 @@ task download_ref_data {
     samtools dict "~{final_output_name}.fa" > "~{final_output_name}.dict"
 
     # Download GTF file
-    wget --tries=5 --waitretry=10 --retry-connrefused -q -O "~{version}.ncbiRefSeq.gtf.gz" "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/bigZips/genes/~{version}.ncbiRefSeq.gtf.gz"
+    timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q -O "~{version}.ncbiRefSeq.gtf.gz" "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/bigZips/genes/~{version}.ncbiRefSeq.gtf.gz"
     gunzip "~{version}.ncbiRefSeq.gtf.gz"
     # Extract only chromosome annotations
     grep "^~{chromo}[[:space:]]" "~{version}.ncbiRefSeq.gtf" > temp.gtf
@@ -125,7 +135,7 @@ task download_ref_data {
       ACCESSION="${CHR_ACCESSIONS[~{chromo}]:-}"
       if [ -n "$ACCESSION" ]; then
         BASE_URL="https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/001/405/GCF_000001405.40_GRCh38.p14"
-        wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O "GRCh38.gff3.gz" "${BASE_URL}/GCF_000001405.40_GRCh38.p14_genomic.gff.gz"
+        timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O "GRCh38.gff3.gz" "${BASE_URL}/GCF_000001405.40_GRCh38.p14_genomic.gff.gz"
         gunzip "GRCh38.gff3.gz"
         # Extract only this chromosome's annotations (by RefSeq accession),
         # renaming column 1 from the RefSeq accession to the UCSC chromosome
@@ -243,7 +253,7 @@ task download_rrna_reference {
     set -eo pipefail
 
     # NR_046235.3: Homo sapiens RNA, 45S pre-ribosomal N5 (RNA45SN5)
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O "~{output_name}.fa" \
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O "~{output_name}.fa" \
       "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NR_046235.3&rettype=fasta&retmode=text"
 
     # Sanity check: the fetch must produce a non-empty FASTA with at least one record.
@@ -638,10 +648,10 @@ task download_ichor_data {
 
     # Download ichorCNA reference data files
     # These files are used for normalization and centromere locations in ichorCNA analysis
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O gc_hg38_500kb.wig https://raw.githubusercontent.com/broadinstitute/ichorCNA/refs/heads/master/inst/extdata/gc_hg38_500kb.wig
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O map_hg38_500kb.wig https://raw.githubusercontent.com/broadinstitute/ichorCNA/refs/heads/master/inst/extdata/map_hg38_500kb.wig
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O GRCh38.GCA_000001405.2_centromere_acen.txt https://raw.githubusercontent.com/broadinstitute/ichorCNA/refs/heads/master/inst/extdata/GRCh38.GCA_000001405.2_centromere_acen.txt
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O HD_ULP_PoN_500kb_median_normAutosome_mapScoreFiltered_median.rds https://github.com/broadinstitute/ichorCNA/raw/refs/heads/master/inst/extdata/HD_ULP_PoN_500kb_median_normAutosome_mapScoreFiltered_median.rds
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O gc_hg38_500kb.wig https://raw.githubusercontent.com/broadinstitute/ichorCNA/refs/heads/master/inst/extdata/gc_hg38_500kb.wig
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O map_hg38_500kb.wig https://raw.githubusercontent.com/broadinstitute/ichorCNA/refs/heads/master/inst/extdata/map_hg38_500kb.wig
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O GRCh38.GCA_000001405.2_centromere_acen.txt https://raw.githubusercontent.com/broadinstitute/ichorCNA/refs/heads/master/inst/extdata/GRCh38.GCA_000001405.2_centromere_acen.txt
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O HD_ULP_PoN_500kb_median_normAutosome_mapScoreFiltered_median.rds https://github.com/broadinstitute/ichorCNA/raw/refs/heads/master/inst/extdata/HD_ULP_PoN_500kb_median_normAutosome_mapScoreFiltered_median.rds
   >>>
 
   output {
@@ -691,13 +701,13 @@ task download_tritonnp_data {
     set -euo pipefail
 
     # Download TritonNP reference data files
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O AR.bed https://github.com/caalo/TritonNP/raw/refs/heads/main/reference_data/AR.bed
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O plot_genes.txt https://github.com/caalo/TritonNP/raw/refs/heads/main/reference_data/plot_genes.txt
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O NA12878.bam https://github.com/caalo/TritonNP/raw/refs/heads/main/test_data/NA12878.bam
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O NA12878.bai https://github.com/caalo/TritonNP/raw/refs/heads/main/test_data/NA12878.bai
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O NA12878.GC_bias.txt https://github.com/caalo/TritonNP/raw/refs/heads/main/test_data/NA12878.GC_bias.txt
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O AR.bed https://github.com/caalo/TritonNP/raw/refs/heads/main/reference_data/AR.bed
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O plot_genes.txt https://github.com/caalo/TritonNP/raw/refs/heads/main/reference_data/plot_genes.txt
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O NA12878.bam https://github.com/caalo/TritonNP/raw/refs/heads/main/test_data/NA12878.bam
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O NA12878.bai https://github.com/caalo/TritonNP/raw/refs/heads/main/test_data/NA12878.bai
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O NA12878.GC_bias.txt https://github.com/caalo/TritonNP/raw/refs/heads/main/test_data/NA12878.GC_bias.txt
     #Download the entire hg19 reference genome
-    wget --tries=5 --waitretry=10 --retry-connrefused hgdownload.cse.ucsc.edu/goldenPath/hg19/bigZips/chromFa.tar.gz
+    timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused hgdownload.cse.ucsc.edu/goldenPath/hg19/bigZips/chromFa.tar.gz
     tar -zxvf chromFa.tar.gz
     cat chr*.fa > hg19.fa
     samtools faidx hg19.fa
@@ -782,7 +792,7 @@ task download_dbsnp_vcf {
     EOF
 
     # Download filtered dbSNP vcf from NCBI and rename chromosomes
-    bcftools view ~{if defined(region) then "-r " + region else ""} \
+    timeout 900 bcftools view ~{if defined(region) then "-r " + region else ""} \
       https://ftp.ncbi.nlm.nih.gov/snp/latest_release/VCF/GCF_000001405.40.gz | \
     bcftools annotate --rename-chrs chr_mapping.txt \
       -O z -o "dbsnp.~{filter_name}.vcf.gz"
@@ -832,9 +842,11 @@ task download_known_indels_vcf {
   }
 
   command <<<
+    set -eo pipefail
+
     # Download filtered known indels vcf from 1000 Genomes EBI FTP
     # Note: The original Google Cloud Storage URL (genomics-public-data) now inaccessible
-    bcftools view ~{if defined(region) then "-r " + region else ""} \
+    timeout 900 bcftools view ~{if defined(region) then "-r " + region else ""} \
     https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/technical/reference/GRCh38_reference_genome/other_mapping_resources/Mills_and_1000G_gold_standard.indels.b38.primary_assembly.vcf.gz \
     -O z -o "mills_1000g_known_indels.~{filter_name}.vcf.gz"
 
@@ -883,8 +895,10 @@ task download_gnomad_vcf {
   }
 
   command <<<
+    set -eo pipefail
+
     # Download filtered gnomad vcf from GATK
-    bcftools view ~{if defined(region) then "-r " + region else ""} \
+    timeout 900 bcftools view ~{if defined(region) then "-r " + region else ""} \
     https://storage.googleapis.com/gatk-best-practices/somatic-hg38/af-only-gnomad.hg38.vcf.gz \
     -O z -o "gnomad_af_only.~{filter_name}.vcf.gz"
 
@@ -931,7 +945,7 @@ task download_annotsv_vcf {
     set -euo pipefail
 
     # Download AnnotSV test VCF file
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O annotsv_test.vcf https://raw.githubusercontent.com/lgmgeo/AnnotSV/refs/heads/master/share/doc/AnnotSV/Example/test2.vcf
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O annotsv_test.vcf https://raw.githubusercontent.com/lgmgeo/AnnotSV/refs/heads/master/share/doc/AnnotSV/Example/test2.vcf
   >>>
 
   output {
@@ -982,7 +996,7 @@ task generate_pasilla_counts {
   command <<<
     set -eo pipefail
 
-    curl --fail --retry 5 --retry-delay 10 --retry-all-errors -so generate_pasilla_counts.R \
+    curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -so generate_pasilla_counts.R \
       "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-deseq2/generate_pasilla_counts.R"
 
     Rscript generate_pasilla_counts.R \
@@ -1036,7 +1050,7 @@ task download_test_transcriptome {
 
     # Download protein-coding transcriptome from GENCODE for testing
     # This is a relatively small file (~46MB compressed) containing all human protein-coding transcripts
-    curl --fail --retry 5 --retry-delay 10 --retry-all-errors -L -o test_transcriptome.fa.gz \
+    curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -L -o test_transcriptome.fa.gz \
       "https://ftp.ebi.ac.uk/pub/databases/gencode/Gencode_human/release_47/gencode.v47.pc_transcripts.fa.gz"
 
     # Decompress the file
@@ -1298,12 +1312,12 @@ task download_shapemapper_data {
 
     # Download target RNA FASTA file
     echo "Downloading TPP.fa target sequence..."
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O TPP.fa "${BASE_URL}/TPP.fa"
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O TPP.fa "${BASE_URL}/TPP.fa"
 
     # Download and concatenate TPPplus (modified/treated) R1 reads
     echo "Downloading TPPplus (modified) R1 reads..."
     for part in aa ab ac ad; do
-      wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O "TPPplus_R1_${part}.fastq.gz" \
+      wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O "TPPplus_R1_${part}.fastq.gz" \
         "${BASE_URL}/TPPplus/TPPplus_R1_${part}.fastq.gz"
     done
     cat TPPplus_R1_*.fastq.gz > TPPplus_R1.fastq.gz
@@ -1312,7 +1326,7 @@ task download_shapemapper_data {
     # Download and concatenate TPPplus (modified/treated) R2 reads
     echo "Downloading TPPplus (modified) R2 reads..."
     for part in aa ab ac ad; do
-      wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O "TPPplus_R2_${part}.fastq.gz" \
+      wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O "TPPplus_R2_${part}.fastq.gz" \
         "${BASE_URL}/TPPplus/TPPplus_R2_${part}.fastq.gz"
     done
     cat TPPplus_R2_*.fastq.gz > TPPplus_R2.fastq.gz
@@ -1321,7 +1335,7 @@ task download_shapemapper_data {
     # Download and concatenate TPPminus (untreated) R1 reads
     echo "Downloading TPPminus (untreated) R1 reads..."
     for part in aa ab ac ad; do
-      wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O "TPPminus_R1_${part}.fastq.gz" \
+      wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O "TPPminus_R1_${part}.fastq.gz" \
         "${BASE_URL}/TPPminus/TPPminus_R1_${part}.fastq.gz"
     done
     cat TPPminus_R1_*.fastq.gz > TPPminus_R1.fastq.gz
@@ -1330,7 +1344,7 @@ task download_shapemapper_data {
     # Download and concatenate TPPminus (untreated) R2 reads
     echo "Downloading TPPminus (untreated) R2 reads..."
     for part in aa ab ac ad; do
-      wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O "TPPminus_R2_${part}.fastq.gz" \
+      wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O "TPPminus_R2_${part}.fastq.gz" \
         "${BASE_URL}/TPPminus/TPPminus_R2_${part}.fastq.gz"
     done
     cat TPPminus_R2_*.fastq.gz > TPPminus_R2.fastq.gz
@@ -1387,7 +1401,7 @@ task download_test_cellranger_ref {
     # safety issues
 
     echo "Downloading small test reference (728 MB)..."
-    curl --fail --retry 5 --retry-delay 10 --retry-all-errors -O https://single-cell-transcriptomics.s3.eu-central-1.amazonaws.com/cellranger_index.tar.gz
+    curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -O https://single-cell-transcriptomics.s3.eu-central-1.amazonaws.com/cellranger_index.tar.gz
     echo "Reference download complete"
   >>>
 
@@ -1569,7 +1583,7 @@ task download_glimpse2_genetic_map {
     # Download genetic map from GLIMPSE repository
     # Note: GLIMPSE genetic maps use chromosome numbers without 'chr' prefix,
     # but 1000 Genomes GRCh38 data uses 'chr' prefix, so we need to convert
-    curl --fail --retry 5 --retry-delay 10 --retry-all-errors -sL -o "original.gmap.gz" \
+    curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -sL -o "original.gmap.gz" \
       "https://raw.githubusercontent.com/odelaneau/GLIMPSE/master/maps/genetic_maps.~{genome_build}/~{chromosome}.~{genome_build}.gmap.gz"
 
     # Convert chromosome naming from "22" to "chr22" format to match GRCh38 convention
@@ -1632,9 +1646,9 @@ task download_glimpse2_reference_panel {
     # Download 1000 Genomes high-coverage phased data for the specified chromosome
     # Files follow the naming pattern: CCDG_14151_B01_GRM_WGS_2020-08-05_chrN.filtered.shapeit2-duohmm-phased.vcf.gz
     echo "Downloading 1000 Genomes ~{chromosome} reference panel..."
-    wget --tries=5 --waitretry=10 --retry-connrefused -q -O "1000GP.~{chromosome}.vcf.gz" \
+    timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q -O "1000GP.~{chromosome}.vcf.gz" \
       "http://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_phased/CCDG_14151_B01_GRM_WGS_2020-08-05_~{chromosome}.filtered.shapeit2-duohmm-phased.vcf.gz"
-    wget --tries=5 --waitretry=10 --retry-connrefused -q -O "1000GP.~{chromosome}.vcf.gz.tbi" \
+    timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q -O "1000GP.~{chromosome}.vcf.gz.tbi" \
       "http://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_phased/CCDG_14151_B01_GRM_WGS_2020-08-05_~{chromosome}.filtered.shapeit2-duohmm-phased.vcf.gz.tbi"
 
     # Create samples to exclude file
@@ -1711,7 +1725,8 @@ task download_glimpse2_truth_vcf {
     # This is the same dataset used for reference panels, but we extract only our validation sample
     echo "Downloading 1000 Genomes high-coverage truth genotypes for ~{sample_name}..."
 
-    bcftools view \
+    # Hard 15 minute cap so a throttled remote server fails fast instead of hanging
+    timeout 900 bcftools view \
       -r "~{region}" \
       -s "~{sample_name}" \
       --force-samples \
@@ -1844,7 +1859,7 @@ task download_glimpse2_test_gl_vcf {
     echo "Downloading 1000 Genomes Phase 3 low-coverage data for ~{chromosome}..."
 
     # Extract region and sample, keeping GL field
-    bcftools view \
+    timeout 900 bcftools view \
       -r "~{region}" \
       -s "~{sample_name}" \
       --force-samples \
@@ -1910,7 +1925,7 @@ task download_jcast_test_data {
     # Download each splice type file that JCAST expects
     for splice_type in SE MXE RI A3SS A5SS; do
       echo "Downloading ${splice_type}.MATS.JC.txt..."
-      wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O "rmats_test_output/${splice_type}.MATS.JC.txt" \
+      wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O "rmats_test_output/${splice_type}.MATS.JC.txt" \
         "${BASE_URL}/rmats/${splice_type}.MATS.JC.txt" || echo "Warning: ${splice_type}.MATS.JC.txt not found"
     done
 
@@ -1923,18 +1938,18 @@ task download_jcast_test_data {
 
     # Download Ensembl GTF file (JCAST requires Ensembl format with transcript_type attribute)
     echo "Downloading Ensembl GTF annotation file..."
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O "test_reference.gtf" \
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O "test_reference.gtf" \
       "${BASE_URL}/genome/Homo_sapiens.GRCh38.89.chromosome.15.gtf"
 
     # Download Ensembl genome FASTA file
     echo "Downloading Ensembl genome FASTA file..."
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O "test_reference.fa.gz" \
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O "test_reference.fa.gz" \
       "${BASE_URL}/genome/Homo_sapiens.GRCh38.dna.chromosome.15.fa.gz"
     gunzip test_reference.fa.gz
 
     # Download UniProt FASTA (CC BY 4.0, UniProt Consortium) so JCAST does not call the UniProt API
     echo "Downloading UniProt FASTA..."
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O "uniprot_chr15.fasta.gz" \
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O "uniprot_chr15.fasta.gz" \
       "${BASE_URL}/uniprot/uniprot_sprot_human_isoforms_chr15_2026_04.fasta.gz"
     gunzip uniprot_chr15.fasta.gz
 
@@ -2045,7 +2060,7 @@ task download_pao1_ref {
     # approach already used by download_jcast_test_data above for the same reason.
 
     # Download PAO1 reference FASTA from NCBI RefSeq
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O "~{output_prefix}.fa.gz" "${BASE_URL}/GCF_000006765.1_ASM676v1_genomic.fna.gz"
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O "~{output_prefix}.fa.gz" "${BASE_URL}/GCF_000006765.1_ASM676v1_genomic.fna.gz"
     gunzip "~{output_prefix}.fa.gz"
 
     # Create FASTA index (.fai) and dictionary (.dict) alongside the FASTA
@@ -2056,12 +2071,12 @@ task download_pao1_ref {
     # Note: this GTF has the classic bacterial layout (~5573 CDS rows,
     # ~5697 gene rows, only ~106 exon rows for tRNAs/rRNAs) which is exactly
     # the case the ww-gffread normalize_gtf task is designed to handle.
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O "~{output_prefix}.gtf.gz" "${BASE_URL}/GCF_000006765.1_ASM676v1_genomic.gtf.gz"
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O "~{output_prefix}.gtf.gz" "${BASE_URL}/GCF_000006765.1_ASM676v1_genomic.gtf.gz"
     gunzip "~{output_prefix}.gtf.gz"
 
     # Download PAO1 GFF3 annotation from NCBI RefSeq (same assembly, for
     # testing the ww-gffread gff3_to_gtf conversion task)
-    wget --tries=5 --waitretry=10 --retry-connrefused -q --no-check-certificate -O "~{output_prefix}.gff3.gz" "${BASE_URL}/GCF_000006765.1_ASM676v1_genomic.gff.gz"
+    wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O "~{output_prefix}.gff3.gz" "${BASE_URL}/GCF_000006765.1_ASM676v1_genomic.gff.gz"
     gunzip "~{output_prefix}.gff3.gz"
   >>>
 
@@ -2108,7 +2123,7 @@ task download_10x_h5_data {
   command <<<
     set -eo pipefail
 
-    curl --fail --retry 5 --retry-delay 10 --retry-all-errors -L -o "~{sample_name}_filtered_feature_bc_matrix.h5" \
+    curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -L -o "~{sample_name}_filtered_feature_bc_matrix.h5" \
       "https://cf.10xgenomics.com/samples/cell-exp/9.0.0/2500_Wistar_Rat_PBMCs_Singleplex_3p_gem-x_Universal_2500_Wistar_Rat_PBMCs_Singleplex_3p_gem-x_Universal/2500_Wistar_Rat_PBMCs_Singleplex_3p_gem-x_Universal_2500_Wistar_Rat_PBMCs_Singleplex_3p_gem-x_Universal_count_sample_filtered_feature_bc_matrix.h5"
   >>>
 
@@ -2151,7 +2166,7 @@ task download_10x_raw_h5_data {
   command <<<
     set -eo pipefail
 
-    curl --fail --retry 5 --retry-delay 10 --retry-all-errors -L -o "~{sample_name}_raw_feature_bc_matrix.h5" \
+    curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -L -o "~{sample_name}_raw_feature_bc_matrix.h5" \
       "https://cf.10xgenomics.com/samples/cell-exp/3.0.0/pbmc_10k_v3/pbmc_10k_v3_raw_feature_bc_matrix.h5"
   >>>
 
