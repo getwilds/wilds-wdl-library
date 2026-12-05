@@ -53,19 +53,19 @@ task download_ref_data {
     # server does not trigger the much larger whole-genome fallback; only a 404 does.
     # If the probe itself hits the hard time limit (exit 124), fail instead of falling back.
     PROBE_RC=0
-    timeout 120 wget -q --spider --tries=3 --waitretry=5 --timeout=30 --retry-connrefused \
+    timeout 120 wget -nv --no-check-certificate --spider --tries=3 --waitretry=5 --timeout=30 --retry-connrefused \
       "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/chromosomes/~{chromo}.fa.gz" || PROBE_RC=$?
     if [ "$PROBE_RC" -eq 124 ]; then
       echo "ERROR: probe for ~{version}/~{chromo} timed out; not falling back to the whole-genome download" >&2
       exit 1
     fi
     if [ "$PROBE_RC" -eq 0 ]; then
-      timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q -O "~{chromo}.fa.gz" "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/chromosomes/~{chromo}.fa.gz"
+      timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -nv --no-check-certificate -O "~{chromo}.fa.gz" "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/chromosomes/~{chromo}.fa.gz"
       gunzip "~{chromo}.fa.gz"
       mv "~{chromo}.fa" temp.fa
     else
       echo "No per-chromosome FASTA for ~{version}/~{chromo}; falling back to whole-genome bigZips download"
-      timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q -O "~{version}.fa.gz" "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/bigZips/~{version}.fa.gz"
+      timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -nv --no-check-certificate -O "~{version}.fa.gz" "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/bigZips/~{version}.fa.gz"
       gunzip "~{version}.fa.gz"
       samtools faidx "~{version}.fa"
       samtools faidx "~{version}.fa" "~{chromo}" > temp.fa
@@ -89,7 +89,7 @@ task download_ref_data {
     samtools dict "~{final_output_name}.fa" > "~{final_output_name}.dict"
 
     # Download GTF file
-    timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q -O "~{version}.ncbiRefSeq.gtf.gz" "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/bigZips/genes/~{version}.ncbiRefSeq.gtf.gz"
+    timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -nv --no-check-certificate -O "~{version}.ncbiRefSeq.gtf.gz" "http://hgdownload.soe.ucsc.edu/goldenPath/~{version}/bigZips/genes/~{version}.ncbiRefSeq.gtf.gz"
     gunzip "~{version}.ncbiRefSeq.gtf.gz"
     # Extract only chromosome annotations
     grep "^~{chromo}[[:space:]]" "~{version}.ncbiRefSeq.gtf" > temp.gtf
@@ -117,7 +117,7 @@ task download_ref_data {
     # base-for-base, since both trace back to GRCh38). NCBI's GFF3 uses
     # RefSeq accessions (e.g. NC_000001.11) rather than UCSC chromosome
     # names, so map the standard chromosome names before filtering.
-    # Note: --no-check-certificate is required because the getwilds/samtools:1.11
+    # Note: --no-check-certificate is used for all downloads in this task because the getwilds/samtools:1.11
     # container's CA bundle is older than the intermediate CA that NCBI's FTP
     # endpoint presents, so strict TLS verification fails (see download_pao1_ref).
     if [ "~{version}" = "hg38" ]; then
@@ -135,7 +135,7 @@ task download_ref_data {
       ACCESSION="${CHR_ACCESSIONS[~{chromo}]:-}"
       if [ -n "$ACCESSION" ]; then
         BASE_URL="https://ftp.ncbi.nlm.nih.gov/genomes/all/GCF/000/001/405/GCF_000001405.40_GRCh38.p14"
-        timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q --no-check-certificate -O "GRCh38.gff3.gz" "${BASE_URL}/GCF_000001405.40_GRCh38.p14_genomic.gff.gz"
+        timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -nv --no-check-certificate -O "GRCh38.gff3.gz" "${BASE_URL}/GCF_000001405.40_GRCh38.p14_genomic.gff.gz"
         gunzip "GRCh38.gff3.gz"
         # Extract only this chromosome's annotations (by RefSeq accession),
         # renaming column 1 from the RefSeq accession to the UCSC chromosome
@@ -1649,13 +1649,28 @@ task download_glimpse2_reference_panel {
     # Stream only the requested region from the remote 1000 Genomes high-coverage phased VCF
     # (uses the remote .tbi index) instead of downloading the multi-GB whole-chromosome file.
     # Files follow the naming pattern: CCDG_14151_B01_GRM_WGS_2020-08-05_chrN.filtered.shapeit2-duohmm-phased.vcf.gz
-    # Hard 15 minute cap so a throttled remote server fails the task instead of hanging.
+    # The remote server occasionally stalls a connection, so each attempt is capped at 5 minutes
+    # and retried on a fresh connection (3 attempts, 15 minutes worst case) rather than hanging.
     echo "Processing 1000 Genomes ~{chromosome} reference panel for region ~{region}..."
-    timeout 900 bcftools view -r "~{region}" \
-      "http://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_phased/CCDG_14151_B01_GRM_WGS_2020-08-05_~{chromosome}.filtered.shapeit2-duohmm-phased.vcf.gz" | \
-      bcftools norm -m -any | \
-      bcftools view -m 2 -M 2 -v snps -S ^exclude_samples.txt | \
-      bcftools annotate -x ^INFO/AC,^INFO/AN,^FORMAT/GT -Ob -o reference_panel.bcf
+    URL="http://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_phased/CCDG_14151_B01_GRM_WGS_2020-08-05_~{chromosome}.filtered.shapeit2-duohmm-phased.vcf.gz"
+    SUCCESS=false
+    for ATTEMPT in 1 2 3; do
+      echo "Attempt ${ATTEMPT} of 3..."
+      if timeout 300 bcftools view -r "~{region}" "${URL}" | \
+        bcftools norm -m -any | \
+        bcftools view -m 2 -M 2 -v snps -S ^exclude_samples.txt | \
+        bcftools annotate -x ^INFO/AC,^INFO/AN,^FORMAT/GT -Ob -o reference_panel.bcf; then
+        SUCCESS=true
+        break
+      fi
+      echo "Attempt ${ATTEMPT} failed or timed out" >&2
+      rm -f reference_panel.bcf
+      sleep 10
+    done
+    if [ "$SUCCESS" != "true" ]; then
+      echo "ERROR: could not retrieve the reference panel after 3 attempts" >&2
+      exit 1
+    fi
 
     bcftools index reference_panel.bcf
 
