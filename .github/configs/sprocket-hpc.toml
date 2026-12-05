@@ -18,5 +18,9 @@ run.backends.default.apptainer.extra_args = [
 # Define CPU slurm partition as necessary ("campus-new" or "short" for FH users)
 run.backends.default.default_slurm_partition.name = "campus-new"
 
-# Slurm partition for tasks that request a GPU ("campus-new" for FH users)
-run.backends.default.gpu_slurm_partition.name = "campus-new"
+# Slurm partition for tasks that request a GPU ("chorus" for FH users).
+# Chorus is required for ww-alphafold3, whose model weights and databases live
+# at /shared/biodata/alphafold3 and are only available on Chorus nodes. Note
+# that Chorus currently caps jobs at 8 CPUs per task; requests above that stay
+# pending, so keep cpu_cores <= 8 for any task that uses a GPU.
+run.backends.default.gpu_slurm_partition.name = "chorus"

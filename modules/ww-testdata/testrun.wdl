@@ -74,6 +74,8 @@ workflow testdata_example {
 
   call ww_testdata.create_test_protein_fasta { }
 
+  call ww_testdata.create_test_alphafold3_json { }
+
   call ww_testdata.download_glimpse2_genetic_map { }
 
   call ww_testdata.download_glimpse2_reference_panel { }
@@ -146,6 +148,7 @@ workflow testdata_example {
     pairtree_sampleA_vcf = create_pairtree_vcfs.sampleA_vcf,
     pairtree_sampleB_vcf = create_pairtree_vcfs.sampleB_vcf,
     test_protein_fasta = create_test_protein_fasta.test_fasta,
+    test_alphafold3_json = create_test_alphafold3_json.test_json,
     glimpse2_genetic_map = download_glimpse2_genetic_map.genetic_map,
     glimpse2_reference_vcf = download_glimpse2_reference_panel.reference_vcf,
     glimpse2_reference_vcf_index = download_glimpse2_reference_panel.reference_vcf_index,
@@ -231,6 +234,8 @@ workflow testdata_example {
     File pairtree_sampleB_vcf = create_pairtree_vcfs.sampleB_vcf
     # Output from test protein FASTA creation
     File test_protein_fasta = create_test_protein_fasta.test_fasta
+    # Output from AlphaFold 3 test input JSON creation
+    File test_alphafold3_json = create_test_alphafold3_json.test_json
     # Outputs from GLIMPSE2 test data downloads
     File glimpse2_genetic_map = download_glimpse2_genetic_map.genetic_map
     File glimpse2_reference_vcf = download_glimpse2_reference_panel.reference_vcf
@@ -318,6 +323,7 @@ task validate_outputs {
     pairtree_sampleA_vcf: "Pairtree synthetic daughter-line-A VCF to validate"
     pairtree_sampleB_vcf: "Pairtree synthetic daughter-line-B VCF to validate"
     test_protein_fasta: "Test protein FASTA file for structure prediction to validate"
+    test_alphafold3_json: "Test AlphaFold 3 input JSON file to validate"
     glimpse2_genetic_map: "GLIMPSE2 genetic map file to validate"
     glimpse2_reference_vcf: "GLIMPSE2 reference panel BCF file to validate"
     glimpse2_reference_vcf_index: "GLIMPSE2 reference panel BCF index to validate"
@@ -390,6 +396,7 @@ task validate_outputs {
     File pairtree_sampleA_vcf
     File pairtree_sampleB_vcf
     File test_protein_fasta
+    File test_alphafold3_json
     File glimpse2_genetic_map
     File glimpse2_reference_vcf
     File glimpse2_reference_vcf_index
@@ -490,6 +497,7 @@ task validate_outputs {
     validate_file "~{pairtree_sampleA_vcf}" "Pairtree synthetic daughter-line-A VCF" || validation_passed=false
     validate_file "~{pairtree_sampleB_vcf}" "Pairtree synthetic daughter-line-B VCF" || validation_passed=false
     validate_file "~{test_protein_fasta}" "Test protein FASTA" || validation_passed=false
+    validate_file "~{test_alphafold3_json}" "Test AlphaFold 3 input JSON" || validation_passed=false
     validate_file "~{glimpse2_genetic_map}" "GLIMPSE2 genetic map" || validation_passed=false
     validate_file "~{glimpse2_reference_vcf}" "GLIMPSE2 reference panel BCF" || validation_passed=false
     validate_file "~{glimpse2_reference_vcf_index}" "GLIMPSE2 reference panel BCF index" || validation_passed=false
@@ -528,7 +536,7 @@ task validate_outputs {
     {
       echo ""
       echo "=== Validation Summary ==="
-      echo "Total files validated: 65"
+      echo "Total files validated: 67"
     } >> validation_report.txt
 
     if [[ "$validation_passed" == "true" ]]; then

@@ -21,7 +21,7 @@ Rather than maintaining large static test datasets, `ww-testdata` enables:
 
 This module is part of the [WILDS WDL Library](https://github.com/getwilds/wilds-wdl-library) and contains:
 
-- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `download_jcast_test_data`, `download_pao1_ref`
+- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_alphafold3_json`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `download_jcast_test_data`, `download_pao1_ref`
 - **Test workflow**: `testrun.wdl` (demonstration workflow that executes all tasks)
 
 ## Usage
@@ -733,6 +733,32 @@ call colabfold_tasks.colabfold_predict {
 }
 ```
 
+### create_test_alphafold3_json
+
+Creates a minimal AlphaFold 3 input JSON describing a single-chain protein job. Uses the Trp-cage miniprotein, one of the smallest known folding proteins at just 20 amino acid residues.
+
+**Use Case**: AlphaFold 3 takes a JSON job description rather than a FASTA file. This task provides a small, valid input (`dialect: alphafold3`, `version: 4`, one seed, one protein chain) for testing AlphaFold 3 workflows such as `ww-alphafold3`.
+
+**Inputs**:
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 2)
+- `docker_image` (String): Docker image to use for this task (default: `ubuntu:22.04`)
+
+**Outputs**:
+- `test_json` (File): AlphaFold 3 input JSON describing a single-chain protein job (Trp-cage miniprotein, 20 residues)
+
+**Example Usage**:
+```wdl
+call testdata.create_test_alphafold3_json { }
+call alphafold3_tasks.alphafold3_predict {
+  input:
+    input_json = create_test_alphafold3_json.test_json,
+    output_prefix = "test_protein",
+    model_dir = model_dir,
+    db_dir = db_dir
+}
+```
+
 ### create_test_idp_fasta
 
 Creates a minimal multi-sequence protein FASTA file containing four short, well-characterized intrinsically disordered protein (IDP) regions for testing ensemble generation tools.
@@ -980,6 +1006,7 @@ This module is specifically designed to support other WILDS modules:
 - **ww-diamond**: Protein sequence alignment (uses E. coli proteome from `create_diamond_data`)
 - **ww-pairtree**: Cancer phylogeny reconstruction (uses synthetic daughter-line VCFs from `create_pairtree_vcfs`)
 - **ww-colabfold**: Protein structure prediction (uses Trp-cage miniprotein from `create_test_protein_fasta`)
+- **ww-alphafold3**: Biomolecular structure prediction (uses an AlphaFold 3 input JSON for the Trp-cage miniprotein from `create_test_alphafold3_json`)
 - **ww-annovar**: Variant annotation (uses gnomAD VCF from `download_gnomad_vcf`)
 - **ww-glimpse2**: Genotype imputation (uses genetic maps, reference panels, and GL VCFs from GLIMPSE2 tasks)
 - **ww-consensus**: Consensus variant calling (uses gnomAD VCF from `download_gnomad_vcf`)
