@@ -1643,20 +1643,16 @@ task download_glimpse2_reference_panel {
   command <<<
     set -eo pipefail
 
-    # Download 1000 Genomes high-coverage phased data for the specified chromosome
-    # Files follow the naming pattern: CCDG_14151_B01_GRM_WGS_2020-08-05_chrN.filtered.shapeit2-duohmm-phased.vcf.gz
-    echo "Downloading 1000 Genomes ~{chromosome} reference panel..."
-    timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q -O "1000GP.~{chromosome}.vcf.gz" \
-      "http://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_phased/CCDG_14151_B01_GRM_WGS_2020-08-05_~{chromosome}.filtered.shapeit2-duohmm-phased.vcf.gz"
-    timeout 900 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -q -O "1000GP.~{chromosome}.vcf.gz.tbi" \
-      "http://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_phased/CCDG_14151_B01_GRM_WGS_2020-08-05_~{chromosome}.filtered.shapeit2-duohmm-phased.vcf.gz.tbi"
-
     # Create samples to exclude file
     echo "~{exclude_samples}" | tr ',' '\n' > exclude_samples.txt
 
-    # Filter to region, normalize, keep only biallelic SNPs, and exclude validation samples
-    echo "Processing reference panel for region ~{region}..."
-    bcftools view -r "~{region}" "1000GP.~{chromosome}.vcf.gz" | \
+    # Stream only the requested region from the remote 1000 Genomes high-coverage phased VCF
+    # (uses the remote .tbi index) instead of downloading the multi-GB whole-chromosome file.
+    # Files follow the naming pattern: CCDG_14151_B01_GRM_WGS_2020-08-05_chrN.filtered.shapeit2-duohmm-phased.vcf.gz
+    # Hard 15 minute cap so a throttled remote server fails the task instead of hanging.
+    echo "Processing 1000 Genomes ~{chromosome} reference panel for region ~{region}..."
+    timeout 900 bcftools view -r "~{region}" \
+      "http://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_phased/CCDG_14151_B01_GRM_WGS_2020-08-05_~{chromosome}.filtered.shapeit2-duohmm-phased.vcf.gz" | \
       bcftools norm -m -any | \
       bcftools view -m 2 -M 2 -v snps -S ^exclude_samples.txt | \
       bcftools annotate -x ^INFO/AC,^INFO/AN,^FORMAT/GT -Ob -o reference_panel.bcf
@@ -1666,9 +1662,6 @@ task download_glimpse2_reference_panel {
     # Create sites-only VCF for GL calculation
     bcftools view -G -Oz -o reference_panel.sites.vcf.gz reference_panel.bcf
     bcftools index -t reference_panel.sites.vcf.gz
-
-    # Clean up large intermediate files
-    rm "1000GP.~{chromosome}.vcf.gz" "1000GP.~{chromosome}.vcf.gz.tbi"
 
     echo "Reference panel preparation complete"
     echo "Variants in panel: $(bcftools view -H reference_panel.bcf | wc -l)"
