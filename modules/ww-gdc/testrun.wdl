@@ -18,7 +18,7 @@ workflow gdc_client_example {
   # These are small annotation/metadata files that don't require authentication
   Array[String] test_file_uuids = [
     "6e811713-17b0-4413-a756-af178269824f",
-    "4e89ba70-022e-48a3-a8f8-04f5720fb2d0",
+    "39845be3-22cc-439c-b839-69304821f68d",
     "52fd584b-9ca3-4f7e-bdd5-fd9dce3d630b"
   ]
 
