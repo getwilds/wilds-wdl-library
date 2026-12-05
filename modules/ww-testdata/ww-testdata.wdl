@@ -2234,3 +2234,89 @@ task generate_test_geodata {
     memory: "~{memory_gb} GB"
   }
 }
+
+task download_prscsx_data {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Downloads PRS-CSx test data: the upstream chromosome 22 example GWAS summary statistics and bim file, plus 1000 Genomes EUR and EAS LD reference panels trimmed to chromosome 22. WARNING: the full reference tarballs (about 4.5 GB each) are streamed through the task to extract chromosome 22, so expect roughly 9 GB of download traffic."
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        eur_sumstats: "Example EUR GWAS summary statistics (chromosome 22, 1000 SNPs)",
+        eas_sumstats: "Example EAS GWAS summary statistics (chromosome 22, 1000 SNPs)",
+        bim_file: "Example target dataset PLINK bim file (chromosome 22, 1000 SNPs)",
+        eur_ref_tarball: "EUR 1000 Genomes LD reference panel tarball containing only chromosome 22",
+        eas_ref_tarball: "EAS 1000 Genomes LD reference panel tarball containing only chromosome 22",
+        snpinfo_file: "1000 Genomes PRS-CSx SNP information file filtered to chromosome 22"
+    }
+  }
+
+  parameter_meta {
+    cpu_cores: "Number of CPU cores to use for downloading"
+    memory_gb: "Memory allocation in GB for the task"
+    docker_image: "Docker image to use for this task (needs wget, tar, awk)"
+  }
+
+  input {
+    Int cpu_cores = 1
+    Int memory_gb = 2
+    String docker_image = "getwilds/bcftools:1.19"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    # Example summary statistics and bim file from the PRS-CSx repository
+    # Pinned to a commit so the test data cannot change under us
+    UPSTREAM_URL="https://raw.githubusercontent.com/getian107/PRScsx/bdf5f30e5e5e9aa9f357ec31b4d0eca7d155e9a8/test_data"
+    for f in EUR_sumstats.txt EAS_sumstats.txt test.bim; do
+      wget --tries=5 --waitretry=10 --retry-connrefused -q -O "${f}" "${UPSTREAM_URL}/${f}"
+    done
+
+    # 1000 Genomes LD reference panels from the PRS-CSx authors' alternative download site
+    REF_URL="https://personal.broadinstitute.org/hhuang//public//PRS-CSx/Reference/1KG"
+
+    # SNP information file (about 100 MB), keeping only the header and chromosome 22
+    wget --tries=5 --waitretry=10 --retry-connrefused -q -O - "${REF_URL}/snpinfo_mult_1kg_hm3" \
+      | awk 'NR == 1 || $1 == 22' > snpinfo_mult_1kg_hm3.chr22
+
+    # Each panel is a single tarball of about 4.5 GB, and gzip cannot be seeked, so the tarball is
+    # streamed and only the chromosome 22 block file is extracted (nothing large is written to disk)
+    for pop in eur eas; do
+      mkdir -p "extract_${pop}"
+      attempt=1
+      until wget -q -O - "${REF_URL}/ldblk_1kg_${pop}.tar.gz" \
+          | tar -xzf - -C "extract_${pop}" --wildcards "*ldblk_1kg_chr22.hdf5"; do
+        if [ "${attempt}" -ge 3 ]; then
+          echo "Failed to stream ldblk_1kg_${pop}.tar.gz after ${attempt} attempts" >&2
+          exit 1
+        fi
+        attempt=$((attempt + 1))
+        rm -rf "extract_${pop}"
+        mkdir -p "extract_${pop}"
+        sleep 10
+      done
+      ls -la "extract_${pop}/ldblk_1kg_${pop}/"
+      tar -czf "ldblk_1kg_${pop}.chr22.tar.gz" -C "extract_${pop}" "ldblk_1kg_${pop}"
+      rm -rf "extract_${pop}"
+    done
+
+    echo "PRS-CSx test data preparation complete"
+    ls -la
+  >>>
+
+  output {
+    File eur_sumstats = "EUR_sumstats.txt"
+    File eas_sumstats = "EAS_sumstats.txt"
+    File bim_file = "test.bim"
+    File eur_ref_tarball = "ldblk_1kg_eur.chr22.tar.gz"
+    File eas_ref_tarball = "ldblk_1kg_eas.chr22.tar.gz"
+    File snpinfo_file = "snpinfo_mult_1kg_hm3.chr22"
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}

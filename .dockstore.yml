@@ -647,6 +647,22 @@ tools:
       branches:
         - main
 
+  - name: ww-prscsx
+    subclass: WDL
+    primaryDescriptorPath: /modules/ww-prscsx/ww-prscsx.wdl
+    readMePath: /modules/ww-prscsx/README.md
+    authors:
+      - name: Taylor Firman
+        email: tfirman@fredhutch.org
+        role: Research Informatics Data Scientist
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0009-0002-2052-1084
+    topic: WDL module for cross-ancestry polygenic prediction using PRS-CSx
+    enableAutoDois: true
+    filters:
+      branches:
+        - main
+
   - name: ww-rmats-turbo
     subclass: WDL
     primaryDescriptorPath: /modules/ww-rmats-turbo/ww-rmats-turbo.wdl
