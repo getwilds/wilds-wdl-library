@@ -2293,7 +2293,7 @@ task generate_multisusie_data {
     set -eo pipefail
 
     curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -so generate_multisusie_data.py \
-      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-multisusie/generate_multisusie_data.py"
+      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/add-multisusie-module/modules/ww-multisusie/generate_multisusie_data.py"
 
     python generate_multisusie_data.py \
       --n-samples ~{n_samples} \

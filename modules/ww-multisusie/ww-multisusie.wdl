@@ -58,7 +58,7 @@ task multisusie_rss {
     set -eo pipefail
 
     curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -so multisusie_rss.py \
-      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-multisusie/multisusie_rss.py"
+      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/add-multisusie-module/modules/ww-multisusie/multisusie_rss.py"
 
     python multisusie_rss.py \
       --population-names ~{sep=" " population_names} \
