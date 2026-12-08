@@ -2266,7 +2266,7 @@ task generate_multisusie_data {
     url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
     outputs: {
         population_names: "Names of the three simulated populations (POP1, POP2, POP3)",
-        sumstats: "Per-population summary statistics files (variant_id, beta, se), one per population",
+        sumstats: "Per-population summary statistics files (SNP, A1, A2, BETA, SE), one per population",
         ld_matrices: "Per-population LD correlation matrices (tab-delimited, no header), one per population"
     }
   }

@@ -48,21 +48,35 @@ for label, values in [("sumstats", sumstats_paths), ("ld_matrices", ld_paths),
 b_list = []
 s_list = []
 variant_ids = None
+alleles = None
 for path in sumstats_paths:
     ids = []
     betas = []
     ses = []
+    pairs = []
     with open(path) as handle:
-        handle.readline()
+        header = handle.readline().rstrip("\n").split("\t")
+        for column in ["SNP", "BETA", "SE"]:
+            if column not in header:
+                sys.exit("ERROR: column %s not found in %s (header: %s)" % (column, path, ",".join(header)))
+        snp_index = header.index("SNP")
+        beta_index = header.index("BETA")
+        se_index = header.index("SE")
+        has_alleles = "A1" in header and "A2" in header
         for line in handle:
             fields = line.rstrip("\n").split("\t")
-            ids.append(fields[0])
-            betas.append(float(fields[1]))
-            ses.append(float(fields[2]))
+            ids.append(fields[snp_index])
+            betas.append(float(fields[beta_index]))
+            ses.append(float(fields[se_index]))
+            if has_alleles:
+                pairs.append((fields[header.index("A1")], fields[header.index("A2")]))
     if variant_ids is None:
         variant_ids = ids
+        alleles = pairs
     elif ids != variant_ids:
         sys.exit("ERROR: variants in %s do not match the first sumstats file" % path)
+    elif has_alleles and alleles and pairs != alleles:
+        sys.exit("ERROR: alleles (A1, A2) in %s do not match the first sumstats file" % path)
     b_list.append(np.array(betas))
     s_list.append(np.array(ses))
 
