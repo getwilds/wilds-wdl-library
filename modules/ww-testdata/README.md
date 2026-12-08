@@ -21,7 +21,7 @@ Rather than maintaining large static test datasets, `ww-testdata` enables:
 
 This module is part of the [WILDS WDL Library](https://github.com/getwilds/wilds-wdl-library) and contains:
 
-- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `download_jcast_test_data`, `download_pao1_ref`
+- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `download_jcast_test_data`, `download_pao1_ref`, `generate_multisusie_data`
 - **Test workflow**: `testrun.wdl` (demonstration workflow that executes all tasks)
 
 ## Usage
@@ -928,6 +928,40 @@ Downloads the Pseudomonas aeruginosa PAO1 reference genome (FASTA + GTF + GFF3) 
 - `gtf` (File): NCBI RefSeq GTF annotation for PAO1
 - `gff3` (File): NCBI RefSeq GFF3 annotation for PAO1
 
+### generate_multisusie_data
+
+Generates synthetic multi-ancestry GWAS summary statistics and LD matrices for three populations (POP1, POP2, POP3) for zero-config testing of `ww-multisusie`. Genotypes are simulated with AR(1) correlation between neighboring variants (LD blocks) and population-specific allele frequencies. Two causal variants are planted: `rs11` (shared across all three populations) and `rs31` (POP1 only). The outcome is scaled to variance 1 in every population, so `var_y` is 1.0 for all populations, and the GWAS sample size equals `n_samples`. The simulation script (`generate_multisusie_data.py`) lives in `modules/ww-multisusie/` and is downloaded by the task at runtime.
+
+**Inputs**:
+- `n_samples` (Int): Number of simulated individuals per population, also the GWAS sample size (default: 500)
+- `n_variants` (Int): Number of simulated variants, at least 31 so both causal variants are included (default: 50)
+- `seed` (Int): Random seed for reproducibility (default: 42)
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 4)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/multisusie:1.0`)
+
+**Outputs**:
+- `population_names` (Array[String]): Names of the three simulated populations (POP1, POP2, POP3)
+- `sumstats` (Array[File]): Per-population summary statistics files (`variant_id`, `beta`, `se`), one per population
+- `ld_matrices` (Array[File]): Per-population LD correlation matrices (tab-delimited, no header), one per population
+
+**Data Source**: Simulated (no network access needed beyond downloading the script)
+
+**Example Usage**:
+```wdl
+call testdata.generate_multisusie_data { }
+call multisusie_tasks.multisusie_rss {
+  input:
+    sample_name = "demo_locus",
+    population_names = generate_multisusie_data.population_names,
+    sumstats = generate_multisusie_data.sumstats,
+    ld_matrices = generate_multisusie_data.ld_matrices,
+    population_sizes = [500, 500, 500],
+    var_y = [1.0, 1.0, 1.0],
+    mac_threshold = 0
+}
+```
+
 ## Data Sources
 
 All reference data is downloaded from authoritative public repositories:
@@ -950,13 +984,14 @@ All reference data is downloaded from authoritative public repositories:
 - **JCAST Repository**: rMATS output test files for alternative splicing proteomics testing
 - **NCBI RefSeq**: Pseudomonas aeruginosa PAO1 reference assembly (GCF_000006765.1) for bacterial RNA-seq testing
 - **10X Genomics**: 2,500 Wistar Rat PBMC example HDF5 matrix for single-cell analysis testing
+- **Simulated**: Synthetic multi-ancestry summary statistics and LD matrices for MultiSuSiE testing (generated, not downloaded)
 
 Data integrity is maintained through the use of stable URLs and version-pinned resources.
 
 ## Requirements
 
 ### Runtime Dependencies
-- **Containers**: `getwilds/samtools:1.11`, `getwilds/awscli:2.27.49`, `getwilds/bcftools:1.19`, `getwilds/deseq2:1.40.2`, `getwilds/r-utils:0.1.0`
+- **Containers**: `getwilds/samtools:1.11`, `getwilds/awscli:2.27.49`, `getwilds/bcftools:1.19`, `getwilds/deseq2:1.40.2`, `getwilds/r-utils:0.1.0`, `getwilds/multisusie:1.0`
 - **Tools**: samtools (for FASTA indexing and BAM processing), bcftools (for VCF processing), curl, aws CLI, R with DESeq2 and pasilla packages
 - **Network**: Internet access required for data downloads
 
@@ -988,6 +1023,7 @@ This module is specifically designed to support other WILDS modules:
 - **ww-umi-tools**: UMI-aware deduplication (uses synthetic UMI-tagged BAMs from `inject_synthetic_umis` for zero-config testing)
 - **ww-seurat**: Single-cell RNA-seq analysis (uses 10X filtered H5 matrix from `download_10x_h5_data`)
 - **ww-cellbender**: Ambient RNA removal from scRNA-seq data (uses 10X raw H5 matrix from `download_10x_raw_h5_data`)
+- **ww-multisusie**: Multi-ancestry fine-mapping (uses synthetic summary statistics and LD matrices from `generate_multisusie_data` for zero-config testing)
 - **Variant calling workflows**: GATK best practices (requires dbSNP, known indels, gnomAD)
 
 By centralizing test data downloads, `ww-testdata` enables:
