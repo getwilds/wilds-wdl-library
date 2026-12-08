@@ -1,0 +1,59 @@
+{
+  "gwas_meta.populations": [
+    {
+      "name": "EUR",
+      "sumstats": "/path/to/eur_sumstats.tsv.gz",
+      "n_gwas": 200000,
+      "snpid_col": "variant_id",
+      "rsid_col": "rsid",
+      "chrom_col": "chromosome",
+      "pos_col": "base_pair_location",
+      "ea_col": "effect_allele",
+      "nea_col": "other_allele",
+      "beta_col": "beta",
+      "se_col": "standard_error",
+      "p_col": "p_value",
+      "ld_matrix": "/path/to/eur_locus_ld.tsv",
+      "var_y": 1.0
+    },
+    {
+      "name": "EAS",
+      "sumstats": "/path/to/eas_sumstats.tsv.gz",
+      "n_gwas": 100000,
+      "snpid_col": "variant_id",
+      "rsid_col": "rsid",
+      "chrom_col": "chromosome",
+      "pos_col": "base_pair_location",
+      "ea_col": "effect_allele",
+      "nea_col": "other_allele",
+      "beta_col": "beta",
+      "se_col": "standard_error",
+      "p_col": "p_value",
+      "ld_matrix": "/path/to/eas_locus_ld.tsv",
+      "var_y": 1.0
+    }
+  ],
+  "gwas_meta.sample_name": "my_trait",
+  "gwas_meta.genome_build": "38",
+  "gwas_meta.prscsx_snp_column": "rsID",
+  "gwas_meta.multisusie_snp_column": "SNPID",
+  "gwas_meta.bim_file": "/path/to/target_dataset.bim",
+  "gwas_meta.ref_tarballs": [
+    "/path/to/ldblk_1kg_eur.tar.gz",
+    "/path/to/ldblk_1kg_eas.tar.gz"
+  ],
+  "gwas_meta.snpinfo_file": "/path/to/snpinfo_mult_1kg_hm3",
+  "gwas_meta.ref_panel": "1kg",
+  "gwas_meta.prscsx_chromosomes": "22",
+  "gwas_meta.prscsx_write_meta": true,
+  "gwas_meta.prscsx_seed": 42,
+  "gwas_meta.multisusie_rho": 0.75,
+  "gwas_meta.multisusie_max_causal_variants": 10,
+  "gwas_meta.multisusie_mac_threshold": 20,
+  "gwas_meta.cpu_cores": 1,
+  "gwas_meta.memory_gb": 4,
+  "gwas_meta.prscsx_cpu_cores": 4,
+  "gwas_meta.prscsx_memory_gb": 16,
+  "gwas_meta.multisusie_cpu_cores": 2,
+  "gwas_meta.multisusie_memory_gb": 8
+}

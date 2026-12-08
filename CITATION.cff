@@ -94,3 +94,15 @@ authors:
   - family-names: Lin
     given-names: Chloe
     affiliation: "Fred Hutch Cancer Center"
+  - family-names: Sinnott-Armstrong
+    given-names: Nasa
+    affiliation: "Fred Hutch Cancer Center"
+    orcid: "https://orcid.org/0000-0003-4490-0601"
+  - family-names: Gogarten
+    given-names: Stephanie
+    affiliation: "Fred Hutch Cancer Center"
+    orcid: "https://orcid.org/0000-0002-7231-9745"
+  - family-names: Risse-Adams
+    given-names: Oona Shigeno
+    affiliation: "Fred Hutch Cancer Center"
+    orcid: "https://orcid.org/0000-0002-4350-663X"

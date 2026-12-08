@@ -1,0 +1,34 @@
+{
+  "$schema": "https://raw.githubusercontent.com/openwdl/wdl/8199dd7e3f17322e827225d6e6bc886dac139207/modules/schemas/module.schema.json",
+  "name": "ww-gwas-meta",
+  "license": "MIT",
+  "authors": [
+    "Taylor Firman <tfirman@fredhutch.org>",
+    "Emma Bishop <ebishop@fredhutch.org>",
+    "Nasa Sinnott-Armstrong <nasa@fredhutch.org>",
+    "Stephanie Gogarten <sgogarte@fredhutch.org>",
+    "Oona Shigeno Risse-Adams <orissead@fredhutch.org>"
+  ],
+  "description": "WILDS WDL pipeline for multi-ancestry GWAS summary statistics: per-population QC and plots with GWASLab, then PRS-CSx polygenic prediction and MultiSuSiE fine-mapping",
+  "repository": "https://github.com/getwilds/wilds-wdl-library",
+  "homepage": "https://getwilds.org/",
+  "entrypoint": "ww-gwas-meta.wdl",
+  "readme": "README.md",
+  "dependencies": {
+    "ww_gwaslab": {
+      "git": "https://github.com/getwilds/wilds-wdl-library",
+      "branch": "main",
+      "path": "modules/ww-gwaslab"
+    },
+    "ww_prscsx": {
+      "git": "https://github.com/getwilds/wilds-wdl-library",
+      "branch": "main",
+      "path": "modules/ww-prscsx"
+    },
+    "ww_multisusie": {
+      "git": "https://github.com/getwilds/wilds-wdl-library",
+      "branch": "main",
+      "path": "modules/ww-multisusie"
+    }
+  }
+}

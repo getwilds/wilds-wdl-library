@@ -65,6 +65,7 @@ Pipelines follow the same `testrun.wdl` / `testrun_hpc.wdl` split as modules: mo
 | `ww-bwa-gatk` | Basic | `ww-bwa`, `ww-gatk` | DNA alignment and variant calling |
 | `ww-ena-star` | Basic | `ww-ena`, `ww-star` | ENA download and RNA-seq alignment |
 | `ww-fastq-to-cram` | Basic | `ww-bwa`, `ww-samtools` | FASTQ to CRAM conversion |
+| `ww-gwas-meta` | Basic | `ww-gwaslab`, `ww-prscsx`, `ww-multisusie` | Multi-ancestry GWAS summary statistics QC, PRS-CSx polygenic prediction, and MultiSuSiE fine-mapping |
 | `ww-imputation` | Intermediate | `ww-glimpse2`, `ww-bcftools` | Genotype imputation from low-coverage WGS data using GLIMPSE2 |
 | `ww-jetlag` | Basic | `ww-sjl` | Solar Jetlag tile processing across an array of geographic tiles |
 | `ww-leukemia` | Advanced | Multiple | Complete leukemia analysis pipeline |
