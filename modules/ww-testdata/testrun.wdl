@@ -88,6 +88,8 @@ workflow testdata_example {
 
   call ww_testdata.download_pao1_ref { }
 
+  call ww_testdata.download_gwaslab_test_data { }
+
   # Exercise the spike-in-style merged reference builder using two existing fragments.
   call ww_testdata.merge_fastas_with_prefix { input:
     first_fasta = download_ref_data.fasta,
@@ -170,6 +172,7 @@ workflow testdata_example {
     pao1_dict = download_pao1_ref.dict,
     pao1_gtf = download_pao1_ref.gtf,
     pao1_gff3 = download_pao1_ref.gff3,
+    gwaslab_sumstats = download_gwaslab_test_data.sumstats,
     merged_demo_fasta = merge_fastas_with_prefix.merged_fasta,
     merged_demo_fasta_index = merge_fastas_with_prefix.merged_fasta_index,
     rrna_fasta = download_rrna_reference.fasta,
@@ -267,6 +270,8 @@ workflow testdata_example {
     File pao1_dict = download_pao1_ref.dict
     File pao1_gtf = download_pao1_ref.gtf
     File pao1_gff3 = download_pao1_ref.gff3
+    # Output from GWASLab test data download
+    File gwaslab_sumstats = download_gwaslab_test_data.sumstats
     # Outputs from merged-FASTA + rRNA reference helpers
     File merged_demo_fasta = merge_fastas_with_prefix.merged_fasta
     File merged_demo_fasta_index = merge_fastas_with_prefix.merged_fasta_index
@@ -361,6 +366,7 @@ task validate_outputs {
     pao1_dict: "PAO1 reference FASTA dictionary file to validate"
     pao1_gtf: "PAO1 NCBI RefSeq GTF annotation file to validate"
     pao1_gff3: "PAO1 NCBI RefSeq GFF3 annotation file to validate"
+    gwaslab_sumstats: "GWASLab example GWAS summary statistics file to validate"
     merged_demo_fasta: "Merged FASTA produced by merge_fastas_with_prefix to validate"
     merged_demo_fasta_index: "Index for the merged FASTA to validate"
     rrna_fasta: "Human 45S rRNA precursor FASTA from download_rrna_reference to validate"
@@ -441,6 +447,7 @@ task validate_outputs {
     File pao1_dict
     File pao1_gtf
     File pao1_gff3
+    File gwaslab_sumstats
     File merged_demo_fasta
     File merged_demo_fasta_index
     File rrna_fasta
@@ -549,6 +556,7 @@ task validate_outputs {
     validate_file "~{pao1_dict}" "PAO1 reference FASTA dict" || validation_passed=false
     validate_file "~{pao1_gtf}" "PAO1 NCBI RefSeq GTF" || validation_passed=false
     validate_file "~{pao1_gff3}" "PAO1 NCBI RefSeq GFF3" || validation_passed=false
+    validate_file "~{gwaslab_sumstats}" "GWASLab example summary statistics" || validation_passed=false
     validate_file "~{merged_demo_fasta}" "Merged demo FASTA" || validation_passed=false
     validate_file "~{merged_demo_fasta_index}" "Merged demo FASTA index" || validation_passed=false
     validate_file "~{rrna_fasta}" "Human 45S rRNA precursor FASTA" || validation_passed=false

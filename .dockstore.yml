@@ -535,6 +535,22 @@ tools:
       branches:
         - main
 
+  - name: ww-gwaslab
+    subclass: WDL
+    primaryDescriptorPath: /modules/ww-gwaslab/ww-gwaslab.wdl
+    readMePath: /modules/ww-gwaslab/README.md
+    authors:
+      - name: Taylor Firman
+        email: tfirman@fredhutch.org
+        role: Research Informatics Data Scientist
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0009-0002-2052-1084
+    topic: WDL module for GWAS summary statistics quality control and visualization using GWASLab
+    enableAutoDois: true
+    filters:
+      branches:
+        - main
+
   - name: ww-ichorcna
     subclass: WDL
     primaryDescriptorPath: /modules/ww-ichorcna/ww-ichorcna.wdl
