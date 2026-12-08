@@ -27,7 +27,7 @@ Runs MultiSuSiE fine-mapping from per-population summary statistics and LD matri
 **Inputs:**
 - `sample_name` (String): Name prefix for output files (e.g., the locus or trait being fine-mapped)
 - `population_names` (Array[String]): Population names, in the same order as all other per-population inputs
-- `sumstats` (Array[File]): One tab-delimited file per population with a header line and columns `variant_id`, `beta`, `se`. All files must list the same variants in the same order
+- `sumstats` (Array[File]): One tab-delimited file per population with a header line and columns `SNP`, `BETA`, `SE` (and optionally `A1`, `A2`, which are checked for consistency across populations). All files must list the same variants in the same order. The `export_sumstats` task in `ww-gwaslab` produces this format with `align_populations = true`
 - `ld_matrices` (Array[File]): One tab-delimited LD correlation matrix per population (no header, P x P, same variant order as `sumstats`)
 - `population_sizes` (Array[Int]): GWAS sample size for each population
 - `var_y` (Array[Float]): Sample variance of the outcome in each population

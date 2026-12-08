@@ -1010,7 +1010,7 @@ Generates synthetic multi-ancestry GWAS summary statistics and LD matrices for t
 
 **Outputs**:
 - `population_names` (Array[String]): Names of the three simulated populations (POP1, POP2, POP3)
-- `sumstats` (Array[File]): Per-population summary statistics files (`variant_id`, `beta`, `se`), one per population
+- `sumstats` (Array[File]): Per-population summary statistics files (`SNP`, `A1`, `A2`, `BETA`, `SE`), one per population
 - `ld_matrices` (Array[File]): Per-population LD correlation matrices (tab-delimited, no header), one per population
 
 **Data Source**: Simulated (no network access needed beyond downloading the script)

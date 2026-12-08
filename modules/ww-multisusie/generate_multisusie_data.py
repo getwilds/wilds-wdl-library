@@ -51,7 +51,8 @@ for pop in pop_names:
     ld = np.corrcoef(geno, rowvar=False)
 
     with open(pop + ".sumstats.tsv", "w") as out:
-        out.write("variant_id\tbeta\tse\n")
+        out.write("SNP\tA1\tA2\tBETA\tSE\n")
         for i in range(n_variants):
-            out.write("%s\t%.8g\t%.8g\n" % (variant_ids[i], beta_hat[i], se[i]))
+            # Alleles are arbitrary but identical across populations, as for aligned real data
+            out.write("%s\tA\tG\t%.8g\t%.8g\n" % (variant_ids[i], beta_hat[i], se[i]))
     np.savetxt(pop + ".ld.tsv", ld, delimiter="\t", fmt="%.6g")

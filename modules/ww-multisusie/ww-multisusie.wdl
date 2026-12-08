@@ -23,7 +23,7 @@ task multisusie_rss {
   parameter_meta {
     sample_name: "Name prefix for output files (e.g., the locus or trait being fine-mapped)"
     population_names: "Names of the populations/ancestries, in the same order as sumstats, ld_matrices, population_sizes and var_y"
-    sumstats: "One tab-delimited summary statistics file per population with a header line and columns variant_id, beta, se. All files must list the same variants in the same order"
+    sumstats: "One tab-delimited summary statistics file per population with a header line and columns SNP, BETA, SE (A1 and A2 optional). All files must list the same variants in the same order"
     ld_matrices: "One tab-delimited LD correlation matrix per population (no header, P x P, same variant order as sumstats)"
     population_sizes: "GWAS sample size for each population"
     var_y: "Sample variance of the outcome in each population"
