@@ -40,6 +40,7 @@ task sumstats_qc {
     beta_col: "Name of the effect size (beta) column in the input file"
     se_col: "Name of the standard error column in the input file"
     p_col: "Name of the P-value column in the input file"
+    rsid_col: "Name of the rsID column in the input file (leave unset if not present)"
     eaf_col: "Name of the effect allele frequency column in the input file (leave unset if not present)"
     n_col: "Name of the sample size column in the input file (leave unset if not present)"
     cpu_cores: "Number of CPU cores allocated for the task"
@@ -59,6 +60,7 @@ task sumstats_qc {
     String beta_col = "BETA"
     String se_col = "SE"
     String p_col = "P"
+    String? rsid_col
     String? eaf_col
     String? n_col
     Int cpu_cores = 1
@@ -84,6 +86,7 @@ task sumstats_qc {
       --beta-col "~{beta_col}" \
       --se-col "~{se_col}" \
       --p-col "~{p_col}" \
+      --rsid-col "~{default="" rsid_col}" \
       --eaf-col "~{default="" eaf_col}" \
       --n-col "~{default="" n_col}"
   >>>
@@ -125,7 +128,7 @@ task plot_manhattan_qq {
     sample_name: "Name identifier for the summary statistics, used as the output file prefix"
     genome_build: "Genome build of the summary statistics: 19 (GRCh37/hg19), 38 (GRCh38/hg38), or 99 (unknown)"
     plot_mode: "Plot type: mqq (Manhattan and QQ side by side), m (Manhattan only), or qq (QQ only)"
-    significance_level: "Genome-wide significance P-value threshold drawn on the Manhattan plot, as a string in decimal or scientific notation (a String is used because WDL Float formatting would truncate small values to 0)"
+    significance_level: "Genome-wide significance P-value threshold drawn on the Manhattan plot, as a string (e.g. 5e-8)"
     dpi: "Resolution of the output image in dots per inch"
     cpu_cores: "Number of CPU cores allocated for the task"
     memory_gb: "Memory allocated for the task in GB"
@@ -162,6 +165,72 @@ task plot_manhattan_qq {
 
   output {
     File plot = "~{sample_name}.~{plot_mode}.png"
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
+task export_sumstats {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Converts GWASLab-format summary statistics (such as the qc_sumstats output of sumstats_qc) for one or more populations into SNP, A1, A2, BETA, SE tables, the input format of PRS-CSx and MultiSuSiE. Optionally restricts all populations to the same allele-aligned variants in the same order, as MultiSuSiE requires"
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-gwaslab/ww-gwaslab.wdl"
+    outputs: {
+        formatted_sumstats: "Per-population tab-delimited tables with columns SNP, A1, A2, BETA, SE, in the same order as the input populations, ready for the sumstats_files input of ww-prscsx or the sumstats input of ww-multisusie",
+        shared_variants: "Only when align_populations is true: the variants shared by all populations (SNP column, CHR, POS, EA, NEA) in the row order of the output tables, useful for subsetting LD matrices to the same variants"
+    }
+    topic: "genomics,gwas"
+    species: "human"
+    operation: "format_conversion"
+    input_sample_required: "sumstats:gwas_summary_statistics:textual_format"
+    input_sample_optional: "none"
+    input_reference_required: "none"
+    input_reference_optional: "none"
+    output_sample: "formatted_sumstats:gwas_summary_statistics:tabular_format,shared_variants:variant_list:tabular_format"
+    output_reference: "none"
+  }
+
+  parameter_meta {
+    sumstats: "GWASLab-format summary statistics, one per population (such as the qc_sumstats outputs of sumstats_qc)"
+    population_names: "Population names, in the same order as sumstats (used to name the output files)"
+    snp_column: "GWASLab column to write as the SNP column: rsID or SNPID"
+    align_populations: "If true, keep only variants shared by all populations, aligned and identically ordered (for MultiSuSiE)"
+    cpu_cores: "Number of CPU cores allocated for the task"
+    memory_gb: "Memory allocated for the task in GB"
+    docker_image: "Docker image to use for this task"
+  }
+
+  input {
+    Array[File] sumstats
+    Array[String] population_names
+    String snp_column = "rsID"
+    Boolean align_populations = false
+    Int cpu_cores = 1
+    Int memory_gb = 4
+    String docker_image = "getwilds/gwaslab:4.2.1"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -so gwaslab_export.py \
+      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/add-gwaslab-module/modules/ww-gwaslab/gwaslab_export.py"
+
+    python gwaslab_export.py \
+      --sumstats ~{sep=" " sumstats} \
+      --population-names ~{sep=" " population_names} \
+      --snp-column "~{snp_column}" \
+      ~{true="--align-populations" false="" align_populations}
+  >>>
+
+  output {
+    Array[File] formatted_sumstats = read_lines("formatted_sumstats_manifest.txt")
+    File? shared_variants = "shared_variants.tsv"
   }
 
   runtime {

@@ -7,14 +7,14 @@ A WILDS WDL module for standardizing, quality-controlling, and visualizing genom
 
 ## Overview
 
-This module wraps GWASLab, a Python toolkit for working with GWAS summary statistics. It provides two tasks: `sumstats_qc`, which loads a summary statistics file, standardizes it, and runs GWASLab's basic quality control checks, and `plot_manhattan_qq`, which generates Manhattan and QQ plots from GWASLab-format summary statistics. The tasks are designed to be chained together, with the cleaned output of `sumstats_qc` feeding directly into `plot_manhattan_qq`.
+This module wraps GWASLab, a Python toolkit for working with GWAS summary statistics. It provides three tasks: `sumstats_qc`, which loads a summary statistics file, standardizes it, and runs GWASLab's basic quality control checks; `plot_manhattan_qq`, which generates Manhattan and QQ plots from GWASLab-format summary statistics; and `export_sumstats`, which converts the cleaned statistics into a common `SNP`, `A1`, `A2`, `BETA`, `SE` table, the input format of [ww-prscsx](../ww-prscsx/) and [ww-multisusie](../ww-multisusie/). The tasks are designed to be chained together, with the cleaned output of `sumstats_qc` feeding directly into the plotting and export tasks. This module does not import the other modules; composition happens in pipelines.
 
 ## Module Structure
 
 This module is part of the [WILDS WDL Library](https://github.com/getwilds/wilds-wdl-library) and follows the standard WILDS module structure:
 
 - **Main WDL file**: `ww-gwaslab.wdl` - Contains task definitions for the module
-- **Scripts**: `gwaslab_qc.py` and `gwaslab_plot.py` - Python scripts fetched by the tasks at runtime
+- **Scripts**: `gwaslab_qc.py`, `gwaslab_plot.py`, and `gwaslab_export.py` - Python scripts fetched by the tasks at runtime
 - **Test workflow**: `testrun.wdl` - Demonstration workflow for testing and examples
 - **Documentation**: This README with usage examples and parameter descriptions
 
@@ -36,6 +36,7 @@ Loads GWAS summary statistics, standardizes variant IDs, chromosomes, positions,
 - `beta_col` (String, default=`BETA`): Name of the effect size column in the input file
 - `se_col` (String, default=`SE`): Name of the standard error column in the input file
 - `p_col` (String, default=`P`): Name of the P-value column in the input file
+- `rsid_col` (String, optional): Name of the rsID column in the input file (required to export PRS-CSx input with rsIDs)
 - `eaf_col` (String, optional): Name of the effect allele frequency column in the input file
 - `n_col` (String, optional): Name of the sample size column in the input file
 - `cpu_cores` (Int, default=1): Number of CPU cores allocated for the task
@@ -63,6 +64,27 @@ Generates a Manhattan plot, a QQ plot, or both side by side from GWASLab-format 
 
 **Outputs:**
 - `plot` (File): PNG image named `<sample_name>.<plot_mode>.png`
+
+### `export_sumstats`
+
+Converts GWASLab-format summary statistics for one or more populations into tab-delimited tables with the columns `SNP`, `A1`, `A2`, `BETA`, `SE`. This is the input format of [ww-prscsx](../ww-prscsx/) and, read by column name, of [ww-multisusie](../ww-multisusie/). Variants without an ID are dropped. The task fails with a clear message if the requested ID column is missing.
+
+The two downstream tools differ in how they treat multiple populations, which is controlled by `align_populations`:
+- **`align_populations = false` (default, PRS-CSx):** each population is written independently with its own variants, and duplicate IDs are collapsed to the first occurrence. PRS-CSx matches the `SNP` column against the rsIDs in its LD reference, so keep the default `snp_column` of `rsID` and map the rsID column by setting `rsid_col` in `sumstats_qc`.
+- **`align_populations = true` (MultiSuSiE):** only variants present in every population are kept, in identical order, because MultiSuSiE needs its summary statistics rows to line up with the LD matrices. Variants are matched by chromosome, position, and allele set, and `BETA` is flipped where a population reports the opposite effect allele from the first population, so every output uses the first population's alleles. Variants that appear more than once within a population are excluded. Strand flips are not resolved, so palindromic (A/T or C/G) variants are assumed to be on the same strand in every population. Any ID is acceptable here, so `snp_column = "SNPID"` works without rsIDs.
+
+**Inputs:**
+- `sumstats` (Array[File]): Summary statistics in GWASLab format, one per population, such as the `qc_sumstats` outputs of `sumstats_qc`
+- `population_names` (Array[String]): Population names, in the same order as `sumstats`
+- `snp_column` (String, default=`rsID`): GWASLab column to write as the `SNP` column: `rsID` or `SNPID`
+- `align_populations` (Boolean, default=false): Keep only shared, identically ordered, allele-aligned variants across populations
+- `cpu_cores` (Int, default=1): Number of CPU cores allocated for the task
+- `memory_gb` (Int, default=4): Memory allocated for the task in GB
+- `docker_image` (String, default=`getwilds/gwaslab:4.2.1`): Docker image to use for this task
+
+**Outputs:**
+- `formatted_sumstats` (Array[File]): One `<population>.formatted.tsv` per population, in the same order as the inputs
+- `shared_variants` (File, optional): Only when `align_populations` is true. The shared variants (SNP column, `CHR`, `POS`, `EA`, `NEA`) in output row order, useful for subsetting LD matrices to the same variants
 
 ## Usage as a Module
 
@@ -111,7 +133,8 @@ call gwaslab_tasks.sumstats_qc { input:
     sumstats = my_sumstats,
     sample_name = "my_trait",
     genome_build = "38",
-    snpid_col = "rsid",
+    snpid_col = "variant_id",
+    rsid_col = "rsid",
     chrom_col = "chromosome",
     pos_col = "base_pair_location",
     ea_col = "effect_allele",
@@ -121,6 +144,23 @@ call gwaslab_tasks.sumstats_qc { input:
     p_col = "p_value",
     eaf_col = "effect_allele_frequency",
     n_col = "n"
+}
+```
+
+**Preparing input for PRS-CSx and MultiSuSiE from QC'd summary statistics:**
+```wdl
+# PRS-CSx: each population written independently, keyed by rsID
+call gwaslab_tasks.export_sumstats as export_for_prscsx { input:
+    sumstats = [eur_qc.qc_sumstats, eas_qc.qc_sumstats],
+    population_names = ["EUR", "EAS"]
+}
+
+# MultiSuSiE: shared variants only, identically ordered and allele-aligned
+call gwaslab_tasks.export_sumstats as export_for_multisusie { input:
+    sumstats = [eur_qc.qc_sumstats, eas_qc.qc_sumstats],
+    population_names = ["EUR", "EAS"],
+    snp_column = "SNPID",
+    align_populations = true
 }
 ```
 

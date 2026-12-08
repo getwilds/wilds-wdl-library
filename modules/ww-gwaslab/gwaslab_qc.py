@@ -22,6 +22,7 @@ def parse_args():
     parser.add_argument("--beta-col", required=True, help="Effect size column name")
     parser.add_argument("--se-col", required=True, help="Standard error column name")
     parser.add_argument("--p-col", required=True, help="P-value column name")
+    parser.add_argument("--rsid-col", default="", help="rsID column name (optional, needed to export PRS-CSx input)")
     parser.add_argument("--eaf-col", default="", help="Effect allele frequency column name (optional)")
     parser.add_argument("--n-col", default="", help="Sample size column name (optional)")
     return parser.parse_args()
@@ -43,6 +44,8 @@ def main():
     }
 
     # Optional columns, only passed to GWASLab when a column name was provided
+    if args.rsid_col != "":
+        column_map["rsid"] = args.rsid_col
     if args.eaf_col != "":
         column_map["eaf"] = args.eaf_col
     if args.n_col != "":
