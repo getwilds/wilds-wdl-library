@@ -2343,3 +2343,59 @@ task download_prscsx_data {
     memory: "~{memory_gb} GB"
   }
 }
+
+task generate_multisusie_data {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Generates synthetic multi-ancestry GWAS summary statistics and LD matrices (3 populations) with two causal variants for testing MultiSuSiE. The outcome is scaled to variance 1 in every population, so var_y is 1.0 for all populations."
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        population_names: "Names of the three simulated populations (POP1, POP2, POP3)",
+        sumstats: "Per-population summary statistics files (variant_id, beta, se), one per population",
+        ld_matrices: "Per-population LD correlation matrices (tab-delimited, no header), one per population"
+    }
+  }
+
+  parameter_meta {
+    n_samples: "Number of simulated individuals per population (also the GWAS sample size)"
+    n_variants: "Number of simulated variants (must be at least 31 to include both causal variants)"
+    seed: "Random seed for reproducibility"
+    cpu_cores: "Number of CPU cores allocated for the task"
+    memory_gb: "Memory allocated for the task in GB"
+    docker_image: "Docker image to use for this task (needs numpy and scipy)"
+  }
+
+  input {
+    Int n_samples = 500
+    Int n_variants = 50
+    Int seed = 42
+    Int cpu_cores = 1
+    Int memory_gb = 4
+    String docker_image = "getwilds/multisusie:1.0"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -so generate_multisusie_data.py \
+      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/add-multisusie-module/modules/ww-multisusie/generate_multisusie_data.py"
+
+    python generate_multisusie_data.py \
+      --n-samples ~{n_samples} \
+      --n-variants ~{n_variants} \
+      --seed ~{seed}
+  >>>
+
+  output {
+    Array[String] population_names = ["POP1", "POP2", "POP3"]
+    Array[File] sumstats = ["POP1.sumstats.tsv", "POP2.sumstats.tsv", "POP3.sumstats.tsv"]
+    Array[File] ld_matrices = ["POP1.ld.tsv", "POP2.ld.tsv", "POP3.ld.tsv"]
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}

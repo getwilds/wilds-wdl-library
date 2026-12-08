@@ -103,6 +103,8 @@ workflow testdata_example {
 
   # Download PRS-CSx example data (streams ~9 GB of LD panels to extract chr22)
   call ww_testdata.download_prscsx_data { }
+  
+  call ww_testdata.generate_multisusie_data { }
 
   call validate_outputs { input:
     ref_fasta = download_ref_data.fasta,
@@ -178,6 +180,8 @@ workflow testdata_example {
     prscsx_eur_ref_tarball = download_prscsx_data.eur_ref_tarball,
     prscsx_eas_ref_tarball = download_prscsx_data.eas_ref_tarball,
     prscsx_snpinfo_file = download_prscsx_data.snpinfo_file
+    multisusie_sumstats = generate_multisusie_data.sumstats,
+    multisusie_ld_matrices = generate_multisusie_data.ld_matrices
   }
 
   output {
@@ -276,6 +280,10 @@ workflow testdata_example {
     File prscsx_eur_ref_tarball = download_prscsx_data.eur_ref_tarball
     File prscsx_eas_ref_tarball = download_prscsx_data.eas_ref_tarball
     File prscsx_snpinfo_file = download_prscsx_data.snpinfo_file
+    # Outputs from MultiSuSiE synthetic data generation
+    Array[String] multisusie_population_names = generate_multisusie_data.population_names
+    Array[File] multisusie_sumstats = generate_multisusie_data.sumstats
+    Array[File] multisusie_ld_matrices = generate_multisusie_data.ld_matrices
     # Validation report summarizing all outputs
     File validation_report = validate_outputs.report
   }
@@ -363,6 +371,8 @@ task validate_outputs {
     prscsx_eur_ref_tarball: "PRS-CSx EUR chr22 LD reference tarball to validate"
     prscsx_eas_ref_tarball: "PRS-CSx EAS chr22 LD reference tarball to validate"
     prscsx_snpinfo_file: "PRS-CSx chr22 SNP information file to validate"
+    multisusie_sumstats: "Array of per-population summary statistics files from generate_multisusie_data to validate"
+    multisusie_ld_matrices: "Array of per-population LD matrix files from generate_multisusie_data to validate"
     cpu_cores: "Number of CPU cores to use for validation"
     memory_gb: "Memory allocation in GB for the task"
   }
@@ -441,6 +451,8 @@ task validate_outputs {
     File prscsx_eur_ref_tarball
     File prscsx_eas_ref_tarball
     File prscsx_snpinfo_file
+    Array[File] multisusie_sumstats
+    Array[File] multisusie_ld_matrices
     Int cpu_cores = 1
     Int memory_gb = 2
   }
@@ -547,6 +559,14 @@ task validate_outputs {
     validate_file "~{prscsx_eur_ref_tarball}" "PRS-CSx EUR chr22 LD reference tarball" || validation_passed=false
     validate_file "~{prscsx_eas_ref_tarball}" "PRS-CSx EAS chr22 LD reference tarball" || validation_passed=false
     validate_file "~{prscsx_snpinfo_file}" "PRS-CSx chr22 SNP information file" || validation_passed=false
+
+    # Validate MultiSuSiE synthetic data files
+    for sumstats_file in ~{sep=' ' multisusie_sumstats}; do
+      validate_file "$sumstats_file" "MultiSuSiE summary statistics file" || validation_passed=false
+    done
+    for ld_file in ~{sep=' ' multisusie_ld_matrices}; do
+      validate_file "$ld_file" "MultiSuSiE LD matrix file" || validation_passed=false
+    done
 
     # Additional check: Verify no N bases in clean amplicon
     echo "" >> validation_report.txt

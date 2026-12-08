@@ -631,6 +631,22 @@ tools:
       branches:
         - main
 
+  - name: ww-multisusie
+    subclass: WDL
+    primaryDescriptorPath: /modules/ww-multisusie/ww-multisusie.wdl
+    readMePath: /modules/ww-multisusie/README.md
+    authors:
+      - name: Taylor Firman
+        email: tfirman@fredhutch.org
+        role: Research Informatics Data Scientist
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0009-0002-2052-1084
+    topic: WDL module for multi-ancestry statistical fine-mapping using MultiSuSiE
+    enableAutoDois: true
+    filters:
+      branches:
+        - main
+
   - name: ww-pairtree
     subclass: WDL
     primaryDescriptorPath: /modules/ww-pairtree/ww-pairtree.wdl
