@@ -84,6 +84,7 @@ In anticipation of the proposed WDL v1.4 [module manifest spec](https://github.c
 | `ww-gdc` | GDC Data Downloader | `getwilds/gdc-client:2.3.0` | Download files from GDC using manifest files or file UUIDs |
 | `ww-gffread` | GFFRead Annotation Converter | `getwilds/gffread:0.12.7` | Normalize and convert GTF/GFF3 annotation files for use in RNA-seq pipelines |
 | `ww-glimpse2` | GLIMPSE2 Imputation | `getwilds/glimpse2:2.0.1-infofix` | Low-coverage whole genome sequencing imputation including reference panel preparation and phasing |
+| `ww-gwaslab` | GWASLab | `getwilds/gwaslab:4.2.1` | Standardize, quality-control, and visualize GWAS summary statistics |
 | `ww-ichorcna` | Tumor Fraction Estimator | `getwilds/ichorcna:0.2.0` | Estimate tumor fraction with ichorCNA |
 | `ww-jcast` | JCAST Alternative Splicing | `getwilds/jcast:0.3.5` | Translate alternative splicing events from rMATS output into protein sequences |
 | `ww-manta` | Structural Variant Caller | `getwilds/manta:1.6.0` | Call structural variants with Manta |
