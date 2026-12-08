@@ -5,7 +5,7 @@
   "authors": [
     "Taylor Firman <tfirman@fredhutch.org>"
   ],
-  "description": "WILDS WDL module for GWAS summary statistics quality control and visualization using GWASLab",
+  "description": "WILDS WDL module for GWAS summary statistics quality control, visualization, and export to downstream tool formats using GWASLab",
   "repository": "https://github.com/getwilds/wilds-wdl-library",
   "homepage": "https://getwilds.org/",
   "entrypoint": "ww-gwaslab.wdl",

@@ -31,9 +31,33 @@ workflow gwaslab_example {
       memory_gb = 4
   }
 
+  # Export the cleaned statistics in the common SNP, A1, A2, BETA, SE format. The example
+  # data has no rsID column, so the coordinate-based SNPID is used here; real PRS-CSx runs
+  # should map rsid_col in sumstats_qc and keep the default snp_column of rsID.
+  call ww_gwaslab.export_sumstats as export_independent { input:
+      sumstats = [sumstats_qc.qc_sumstats, sumstats_qc.qc_sumstats],
+      population_names = ["POP1", "POP2"],
+      snp_column = "SNPID",
+      align_populations = false,
+      cpu_cores = 1,
+      memory_gb = 4
+  }
+
+  call ww_gwaslab.export_sumstats as export_aligned { input:
+      sumstats = [sumstats_qc.qc_sumstats, sumstats_qc.qc_sumstats],
+      population_names = ["POP1", "POP2"],
+      snp_column = "SNPID",
+      align_populations = true,
+      cpu_cores = 1,
+      memory_gb = 4
+  }
+
   output {
     File qc_sumstats = sumstats_qc.qc_sumstats
     File qc_log = sumstats_qc.qc_log
     File mqq_plot = plot_manhattan_qq.plot
+    Array[File] independent_sumstats = export_independent.formatted_sumstats
+    Array[File] aligned_sumstats = export_aligned.formatted_sumstats
+    File? shared_variants = export_aligned.shared_variants
   }
 }
