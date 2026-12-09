@@ -2,19 +2,20 @@
 [![Project Status: Prototype – Useable, some support, open to feedback, unstable API.](https://getwilds.org/badges/badges/prototype.svg)](https://getwilds.org/badges/#prototype)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-A WILDS WDL pipeline for multi-ancestry GWAS summary statistics: per-population quality control and plots with GWASLab, followed by cross-ancestry polygenic prediction with PRS-CSx and statistical fine-mapping with MultiSuSiE.
+A WILDS WDL pipeline for multi-ancestry GWAS summary statistics: per-population quality control and plots with GWASLab, followed by METAL meta-analysis, cross-ancestry polygenic prediction with PRS-CSx and statistical fine-mapping with MultiSuSiE.
 
 ## Overview
 
-Given GWAS summary statistics from two or more populations, this pipeline cleans and visualizes each population, converts the cleaned statistics into the formats that PRS-CSx and MultiSuSiE expect, and runs those tools when their reference inputs are supplied. The tools do not depend on each other, so PRS-CSx (genome-wide polygenic prediction) and MultiSuSiE (locus-level fine-mapping) run in parallel after QC.
+Given GWAS summary statistics from two or more populations, this pipeline cleans and visualizes each population, combines the populations with a METAL fixed-effect meta-analysis, converts the cleaned statistics into the formats that PRS-CSx and MultiSuSiE expect, and runs those tools when their reference inputs are supplied. The tools do not depend on each other, so METAL (discovery), PRS-CSx (genome-wide polygenic prediction), and MultiSuSiE (locus-level fine-mapping) run in parallel after QC.
 
-**Complexity level:** Basic (3 modules).
+**Complexity level:** Basic (4 modules).
 
 ## Pipeline Structure
 
 This pipeline is part of the [WILDS WDL Library](https://github.com/getwilds/wilds-wdl-library) and combines:
 
 - **ww-gwaslab**: `sumstats_qc`, `plot_manhattan_qq`, and `export_sumstats`
+- **ww-metal**: `meta_analysis`
 - **ww-prscsx**: `prscsx`
 - **ww-multisusie**: `multisusie_rss`
 
@@ -22,6 +23,7 @@ This pipeline is part of the [WILDS WDL Library](https://github.com/getwilds/wil
 scatter over populations:
     sumstats_qc -> plot_manhattan_qq
 gather QC'd summary statistics
+    -> export_sumstats (independent per population)    -> meta_analysis    [METAL, unless run_metal is false]
     -> export_sumstats (aligned, shared variants only) -> multisusie_rss   [if every population has an LD matrix]
     -> export_sumstats (independent per population)    -> prscsx           [if PRS-CSx reference inputs are given]
 ```
@@ -30,13 +32,15 @@ gather QC'd summary statistics
 
 1. **Per-population QC and plots** (`ww-gwaslab`): Each population's summary statistics are standardized and quality-controlled, then plotted as a Manhattan and QQ plot.
 2. **Alignment for fine-mapping** (`ww-gwaslab`, `export_sumstats` with `align_populations = true`): Keeps only variants present in every population, in identical order, with effect directions aligned to the first population. Always runs, and produces `shared_variants`.
-3. **Polygenic prediction** (`ww-prscsx`): Runs only when `bim_file`, `ref_tarballs`, and `snpinfo_file` are all provided. Each population is exported independently, because PRS-CSx handles its own variant matching against the LD reference.
-4. **Fine-mapping** (`ww-multisusie`): Runs only when every population has an `ld_matrix`.
+3. **Meta-analysis** (`ww-metal`): Runs by default (set `run_metal` to false to skip). Each population is exported independently, so variants missing from some populations are still analyzed, and METAL matches markers by ID and flips alleles as needed. Uses the inverse-variance (`STDERR`) scheme with heterogeneity statistics.
+4. **Polygenic prediction** (`ww-prscsx`): Runs only when `bim_file`, `ref_tarballs`, and `snpinfo_file` are all provided. Each population is exported independently, because PRS-CSx handles its own variant matching against the LD reference.
+5. **Fine-mapping** (`ww-multisusie`): Runs only when every population has an `ld_matrix`.
 
 ## Module Dependencies
 
 This pipeline imports and uses:
 - **ww-gwaslab module**: QC, plots, and conversion of summary statistics to the common `SNP`, `A1`, `A2`, `BETA`, `SE` format
+- **ww-metal module**: fixed-effect meta-analysis across populations
 - **ww-prscsx module**: cross-ancestry polygenic prediction
 - **ww-multisusie module**: multi-ancestry fine-mapping
 
@@ -111,6 +115,9 @@ Fred Hutch users can use [PROOF](https://sciwiki.fredhutch.org/datademos/proof-h
 | `populations` | One entry per population (see PopulationInfo below) | Array[PopulationInfo] | Yes | - |
 | `sample_name` | Name for the analysis, used as the PRS-CSx and MultiSuSiE output prefix | String | No | `gwas_meta` |
 | `genome_build` | Genome build of the summary statistics: 19, 38, or 99 (unknown) | String | No | `99` |
+| `run_metal` | Run the METAL meta-analysis | Boolean | No | true |
+| `metal_snp_column` | GWASLab column used as the METAL marker ID (`rsID` or `SNPID`). Marker IDs must match across populations, so prefer `rsID` if your `SNPID` values encode alleles in different orders | String | No | `SNPID` |
+| `metal_genomic_control` | Apply genomic control to each population before meta-analysis | Boolean | No | false |
 | `prscsx_snp_column` | GWASLab column used as the PRS-CSx SNP column (`rsID` or `SNPID`) | String | No | `rsID` |
 | `multisusie_snp_column` | GWASLab column used as the MultiSuSiE variant ID (`rsID` or `SNPID`) | String | No | `SNPID` |
 | `bim_file` | PLINK .bim file of the target dataset (PRS-CSx) | File | No | - |
@@ -168,6 +175,9 @@ PRS-CSx runs only when `bim_file`, `ref_tarballs`, and `snpinfo_file` are all pr
 | `mqq_plots` | Manhattan and QQ plots per population | ww-gwaslab |
 | `aligned_sumstats` | Per-population tables restricted to shared variants, identically ordered | ww-gwaslab |
 | `shared_variants` | Shared variants in the row order of `aligned_sumstats`, for building LD matrices | ww-gwaslab |
+| `metal_results` | METAL meta-analysis results with effect, standard error, P-value, direction, and heterogeneity (optional) | ww-metal |
+| `metal_results_info` | METAL info file describing the result columns (optional) | ww-metal |
+| `metal_log` | METAL log including genomic control lambda values (optional) | ww-metal |
 | `prscsx_sumstats` | Per-population tables passed to PRS-CSx (optional) | ww-gwaslab |
 | `prscsx_posterior_effects` | PRS-CSx posterior SNP effect sizes (optional) | ww-prscsx |
 | `prscsx_output_tarball` | Complete PRS-CSx output directory (optional) | ww-prscsx |
@@ -182,6 +192,7 @@ PRS-CSx runs only when `bim_file`, `ref_tarballs`, and `snpinfo_file` are all pr
 
 ## Limitations
 
+- METAL assumes a shared effect across populations (fixed effect), which can be unrealistic for diverse ancestries. Check the heterogeneity columns, and consider an ancestry-aware method such as MR-MEGA for many cohorts.
 - Variants are matched across populations by chromosome, position, and allele set. Strand flips are not resolved, so palindromic (A/T or C/G) variants are assumed to be on the same strand in every population.
 - LD matrices are not computed by this pipeline and must be supplied.
 - The pipeline does not call loci or assemble a combined report.
@@ -193,13 +204,14 @@ This pipeline is automatically tested as part of the WILDS WDL Library CI/CD pip
 ## Extending the Pipeline
 
 This pipeline can be extended by:
-- Adding locus definition (for example, lead variant calling) so MultiSuSiE can be scattered over loci
+- Using the METAL results to call lead variants and define loci, so MultiSuSiE can be scattered over loci
 - Adding an LD computation step so users do not need to supply LD matrices
 - Assembling a combined report of the plots, PRS-CSx effects, and credible sets
 
 ## Related WILDS Components
 
 - **ww-gwaslab module**: Summary statistics QC, plots, and export
+- **ww-metal module**: METAL meta-analysis
 - **ww-prscsx module**: PRS-CSx polygenic prediction
 - **ww-multisusie module**: MultiSuSiE fine-mapping
 
@@ -222,6 +234,7 @@ The test workflow automatically:
 1. Downloads a small example GWAS summary statistics file with `ww-testdata` and reuses it as two populations
 2. Runs per-population QC and Manhattan/QQ plots
 3. Aligns the populations and writes the shared variant list
+4. Runs a METAL meta-analysis across the two populations
 
 The PRS-CSx and MultiSuSiE steps are not exercised by the test workflow because they need an LD reference and LD matrices that do not share a dataset with the example summary statistics. Those tools are tested by the `ww-prscsx` and `ww-multisusie` module test runs.
 
@@ -232,6 +245,10 @@ If you use this pipeline, please cite the tools it runs:
 > GWASLab: a Python package for processing and visualizing GWAS summary statistics
 > He Y, Koiko M, Shimmori Y, Kamatani Y (2023). Preprint at Jxiv, 2023-5.
 > DOI: [10.51094/jxiv.370](https://doi.org/10.51094/jxiv.370)
+
+> METAL: a tool for meta-analysis of genome-wide association scans
+> Willer CJ, Li Y, Abecasis GR. (2010). Bioinformatics, 26(17):2190-2191.
+> DOI: [10.1093/bioinformatics/btq340](https://doi.org/10.1093/bioinformatics/btq340)
 
 > PRS-CSx: Improving polygenic prediction in ancestrally diverse populations
 > Ruan Y, Lin YF, Feng YCA, Chen CY, Lam M, Guo Z, Stanley Global Asia Initiatives, He L, Sawa A, Martin AR, Qin S, Huang H, Ge T. (2022). Nature Genetics, 54:573-580.

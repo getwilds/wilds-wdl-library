@@ -28,8 +28,8 @@ workflow gwas_meta_example {
 
   # The example file is reused as two populations. The PRS-CSx and MultiSuSiE legs are not
   # exercised here because they need an LD reference and LD matrices, so this run covers
-  # per-population QC, plots, and the cross-population alignment of summary statistics
-  # (see the ww-prscsx and ww-multisusie testruns for those tools)
+  # per-population QC, plots, and the cross-population alignment of summary statistics,
+  # and METAL meta-analysis (see the ww-prscsx and ww-multisusie testruns for those tools)
   PopulationInfo population_one = object {
     name: "POP1",
     sumstats: download_gwaslab_test_data.sumstats,
@@ -60,5 +60,7 @@ workflow gwas_meta_example {
     Array[File] mqq_plots = gwas_meta.mqq_plots
     Array[File] aligned_sumstats = gwas_meta.aligned_sumstats
     File? shared_variants = gwas_meta.shared_variants
+    File? metal_results = gwas_meta.metal_results
+    File? metal_log = gwas_meta.metal_log
   }
 }

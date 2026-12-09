@@ -20,6 +20,11 @@
       "branch": "main",
       "path": "modules/ww-gwaslab"
     },
+    "ww_metal": {
+      "git": "https://github.com/getwilds/wilds-wdl-library",
+      "branch": "main",
+      "path": "modules/ww-metal"
+    },
     "ww_prscsx": {
       "git": "https://github.com/getwilds/wilds-wdl-library",
       "branch": "main",
