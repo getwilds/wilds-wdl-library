@@ -89,6 +89,7 @@ In anticipation of the proposed WDL v1.4 [module manifest spec](https://github.c
 | `ww-jcast` | JCAST Alternative Splicing | `getwilds/jcast:0.3.5` | Translate alternative splicing events from rMATS output into protein sequences |
 | `ww-manta` | Structural Variant Caller | `getwilds/manta:1.6.0` | Call structural variants with Manta |
 | `ww-megahit` | MEGAHIT Metagenome Assembler | `getwilds/megahit:1.2.9` | De novo metagenome assembly using MEGAHIT |
+| `ww-metal` | METAL GWAS Meta-Analysis | `getwilds/metal:2020-05-05` | Meta-analysis of GWAS summary statistics across studies using METAL |
 | `ww-multiqc` | MultiQC Report Aggregator | `getwilds/multiqc:1.33` | Aggregate results from multiple bioinformatics tools into a single interactive HTML report |
 | `ww-multisusie` | MultiSuSiE Multi-Ancestry Fine-Mapping | `getwilds/multisusie:1.0` | Multi-ancestry statistical fine-mapping from per-population GWAS summary statistics and LD matrices |
 | `ww-pairtree` | Cancer Phylogeny Reconstructor | `getwilds/pairtree:1.0.1` | Reconstruct cancer evolutionary trees from multi-sample bulk DNA sequencing data with Pairtree |
