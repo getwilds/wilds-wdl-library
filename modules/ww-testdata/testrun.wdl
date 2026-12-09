@@ -182,7 +182,7 @@ workflow testdata_example {
     prscsx_bim_file = download_prscsx_data.bim_file,
     prscsx_eur_ref_tarball = download_prscsx_data.eur_ref_tarball,
     prscsx_eas_ref_tarball = download_prscsx_data.eas_ref_tarball,
-    prscsx_snpinfo_file = download_prscsx_data.snpinfo_file
+    prscsx_snpinfo_file = download_prscsx_data.snpinfo_file,
     multisusie_sumstats = generate_multisusie_data.sumstats,
     multisusie_ld_matrices = generate_multisusie_data.ld_matrices
   }
