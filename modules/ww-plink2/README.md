@@ -120,8 +120,8 @@ Group association results into LD-based clumps around index variants (`--clump`)
 - `pgen`, `pvar`, `psam` (File): Input fileset
 - `assoc_results` (Array[File]): Association result file(s), e.g. `results` from `glm`
 - `output_prefix` (String): Prefix for output files
-- `p1` (Float, default=0.0001): Index variant p-value ceiling
-- `p2` (Float, default=0.01): Secondary p-value threshold for clump members
+- `p1` (String, default="0.0001"): Index variant p-value ceiling, as text (for example `"5e-8"`); a String because WDL writes small Float values such as 5e-8 as `0.000000`
+- `p2` (String, default="0.01"): Secondary p-value threshold for clump members
 - `r2` (Float, default=0.5): LD r^2 threshold
 - `kb` (Int, default=250): Clump radius in kb
 - `id_field` (String, default="ID"): Variant ID column name
