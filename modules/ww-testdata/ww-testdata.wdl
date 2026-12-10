@@ -2257,3 +2257,54 @@ task generate_test_geodata {
     memory: "~{memory_gb} GB"
   }
 }
+
+task download_gwaslab_test_data {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Downloads a small example GWAS summary statistics file from the GWASLab repository for testing GWAS summary statistics QC and visualization"
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        sumstats: "Small (64 row) GWAS summary statistics TSV with intentionally messy records (duplicates, multiallelic variants, malformed IDs) for exercising QC, genome build GRCh37/hg19"
+    }
+  }
+
+  parameter_meta {
+    cpu_cores: "Number of CPU cores to use for downloading"
+    memory_gb: "Memory allocation in GB for the task"
+    docker_image: "Docker image to use for this task"
+  }
+
+  input {
+    Int cpu_cores = 1
+    Int memory_gb = 2
+    String docker_image = "getwilds/samtools:1.11"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    # Pinned to a specific GWASLab commit so the test data cannot change under us
+    BASE_URL="https://raw.githubusercontent.com/Cloufield/gwaslab/8657d6880508023ad7906cbd0888daa0ea76f234/examples/0_sample_data/toy_data"
+
+    echo "Downloading GWASLab example summary statistics..."
+    timeout 300 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -nv --no-check-certificate \
+      -O "gwaslab_dirty_sumstats.tsv" "${BASE_URL}/dirty_sumstats.tsv"
+
+    # Fail early if the download is empty
+    test -s gwaslab_dirty_sumstats.tsv
+
+    echo "Test data preparation complete"
+    ls -la gwaslab_dirty_sumstats.tsv
+  >>>
+
+  output {
+    File sumstats = "gwaslab_dirty_sumstats.tsv"
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}

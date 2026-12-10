@@ -21,7 +21,7 @@ Rather than maintaining large static test datasets, `ww-testdata` enables:
 
 This module is part of the [WILDS WDL Library](https://github.com/getwilds/wilds-wdl-library) and contains:
 
-- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `download_jcast_test_data`, `download_pao1_ref`
+- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `download_jcast_test_data`, `download_pao1_ref`, `download_gwaslab_test_data`
 - **Test workflow**: `testrun.wdl` (demonstration workflow that executes all tasks)
 
 ## Usage
@@ -854,6 +854,34 @@ call jcast_tasks.jcast {
     gtf_file = download_jcast_test_data.gtf_file,
     genome_fasta = download_jcast_test_data.genome_fasta,
     uniprot_fasta = download_jcast_test_data.uniprot_fasta
+}
+```
+
+### download_gwaslab_test_data
+
+Downloads a small example GWAS summary statistics file from the GWASLab repository (pinned to a specific commit).
+
+**Use Case**: When testing the ww-gwaslab module, you need GWAS summary statistics to run QC and plotting. This file is small (64 rows, genome build GRCh37/hg19) and intentionally messy, containing duplicated, multiallelic, and malformed variant records that exercise GWASLab's standardization and QC steps.
+
+**Inputs**:
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 2)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/samtools:1.11`)
+
+**Outputs**:
+- `sumstats` (File): Tab-delimited GWAS summary statistics with columns SNPID, CHR, POS, EA, NEA, EAF, BETA, SE, CHISQ, Z, OR, OR_95L, OR_95U, P, MLOG10P, N, N_CONTROL, N_CASE, DIRECTION, NOTE
+
+**Data Source**: https://github.com/Cloufield/gwaslab/tree/main/examples/0_sample_data/toy_data (GWASLab is GPL-3.0 licensed; the file is downloaded at runtime and not redistributed in this repository).
+
+**Example Usage**:
+```wdl
+call testdata.download_gwaslab_test_data { }
+
+call gwaslab_tasks.sumstats_qc {
+  input:
+    sumstats = download_gwaslab_test_data.sumstats,
+    sample_name = "demo",
+    genome_build = "19"
 }
 ```
 
