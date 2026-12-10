@@ -13,8 +13,10 @@
       "beta_col": "beta",
       "se_col": "standard_error",
       "p_col": "p_value",
-      "ld_matrix": "/path/to/eur_locus_ld.tsv",
-      "var_y": 1.0
+      "var_y": 1.0,
+      "ld_pgen": "/path/to/eur_reference.pgen",
+      "ld_pvar": "/path/to/eur_reference.pvar",
+      "ld_psam": "/path/to/eur_reference.psam"
     },
     {
       "name": "EAS",
@@ -29,8 +31,10 @@
       "beta_col": "beta",
       "se_col": "standard_error",
       "p_col": "p_value",
-      "ld_matrix": "/path/to/eas_locus_ld.tsv",
-      "var_y": 1.0
+      "var_y": 1.0,
+      "ld_pgen": "/path/to/eas_reference.pgen",
+      "ld_pvar": "/path/to/eas_reference.pvar",
+      "ld_psam": "/path/to/eas_reference.psam"
     }
   ],
   "gwas_meta.sample_name": "my_trait",
@@ -55,5 +59,10 @@
   "gwas_meta.prscsx_cpu_cores": 4,
   "gwas_meta.prscsx_memory_gb": 16,
   "gwas_meta.multisusie_cpu_cores": 2,
-  "gwas_meta.multisusie_memory_gb": 8
+  "gwas_meta.multisusie_memory_gb": 8,
+  "gwas_meta.clump_pgen": "/path/to/clumping_reference.pgen",
+  "gwas_meta.clump_pvar": "/path/to/clumping_reference.pvar",
+  "gwas_meta.clump_psam": "/path/to/clumping_reference.psam",
+  "gwas_meta.clump_p1": "5e-8",
+  "gwas_meta.locus_window_kb": 250
 }
