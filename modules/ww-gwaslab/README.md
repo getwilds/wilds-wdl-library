@@ -78,6 +78,7 @@ The two downstream tools differ in how they treat multiple populations, which is
 - `population_names` (Array[String]): Population names, in the same order as `sumstats`
 - `snp_column` (String, default=`rsID`): GWASLab column to write as the `SNP` column: `rsID` or `SNPID`
 - `align_populations` (Boolean, default=false): Keep only shared, identically ordered, allele-aligned variants across populations
+- `region` (String, optional): Region as `CHR:START-END` (inclusive); all populations are restricted to variants inside it before any alignment, for example to fine-map one locus at a time
 - `cpu_cores` (Int, default=1): Number of CPU cores allocated for the task
 - `memory_gb` (Int, default=4): Memory allocated for the task in GB
 - `docker_image` (String, default=`getwilds/gwaslab:4.2.1`): Docker image to use for this task
