@@ -84,9 +84,13 @@ workflow testdata_example {
 
   call ww_testdata.generate_sjl_data { }
 
+  call ww_testdata.generate_metal_gwas_data { }
+
   call ww_testdata.download_jcast_test_data { }
 
   call ww_testdata.download_pao1_ref { }
+
+  call ww_testdata.download_gwaslab_test_data { }
 
   # Exercise the spike-in-style merged reference builder using two existing fragments.
   call ww_testdata.merge_fastas_with_prefix { input:
@@ -100,6 +104,16 @@ workflow testdata_example {
   call ww_testdata.download_rrna_reference { }
 
   call ww_testdata.download_10x_h5_data { }
+
+  # Download PRS-CSx example data (streams ~9 GB of LD panels to extract chr22)
+  call ww_testdata.download_prscsx_data { }
+  
+  call ww_testdata.generate_multisusie_data { }
+
+  call ww_testdata.convert_sumstats_to_gwaslab { input:
+      sumstats = [download_prscsx_data.eur_sumstats, download_prscsx_data.eas_sumstats],
+      bim_file = download_prscsx_data.bim_file
+  }
 
   call validate_outputs { input:
     ref_fasta = download_ref_data.fasta,
@@ -157,6 +171,7 @@ workflow testdata_example {
     glimpse2_truth_vcf_index = download_glimpse2_truth_vcf.truth_vcf_index,
     sjl_tile_rds = generate_sjl_data.tile_rds,
     sjl_border_points_csv = generate_sjl_data.border_points_csv,
+    metal_gwas_files = generate_metal_gwas_data.gwas_files,
     jcast_rmats_output = download_jcast_test_data.rmats_output,
     jcast_gtf_file = download_jcast_test_data.gtf_file,
     jcast_genome_fasta = download_jcast_test_data.genome_fasta,
@@ -165,10 +180,19 @@ workflow testdata_example {
     pao1_dict = download_pao1_ref.dict,
     pao1_gtf = download_pao1_ref.gtf,
     pao1_gff3 = download_pao1_ref.gff3,
+    gwaslab_sumstats = download_gwaslab_test_data.sumstats,
     merged_demo_fasta = merge_fastas_with_prefix.merged_fasta,
     merged_demo_fasta_index = merge_fastas_with_prefix.merged_fasta_index,
     rrna_fasta = download_rrna_reference.fasta,
-    h5_matrix = download_10x_h5_data.h5_matrix
+    h5_matrix = download_10x_h5_data.h5_matrix,
+    prscsx_eur_sumstats = download_prscsx_data.eur_sumstats,
+    prscsx_eas_sumstats = download_prscsx_data.eas_sumstats,
+    prscsx_bim_file = download_prscsx_data.bim_file,
+    prscsx_eur_ref_tarball = download_prscsx_data.eur_ref_tarball,
+    prscsx_eas_ref_tarball = download_prscsx_data.eas_ref_tarball,
+    prscsx_snpinfo_file = download_prscsx_data.snpinfo_file,
+    multisusie_sumstats = generate_multisusie_data.sumstats,
+    multisusie_ld_matrices = generate_multisusie_data.ld_matrices
   }
 
   output {
@@ -244,6 +268,8 @@ workflow testdata_example {
     # Outputs from SJL synthetic data generation
     File sjl_tile_rds = generate_sjl_data.tile_rds
     File sjl_border_points_csv = generate_sjl_data.border_points_csv
+    # Output from METAL synthetic GWAS data generation
+    Array[File] metal_gwas_files = generate_metal_gwas_data.gwas_files
     # Output from JCAST test data download
     File jcast_rmats_output = download_jcast_test_data.rmats_output
     File jcast_gtf_file = download_jcast_test_data.gtf_file
@@ -254,12 +280,26 @@ workflow testdata_example {
     File pao1_dict = download_pao1_ref.dict
     File pao1_gtf = download_pao1_ref.gtf
     File pao1_gff3 = download_pao1_ref.gff3
+    # Output from GWASLab test data download
+    File gwaslab_sumstats = download_gwaslab_test_data.sumstats
     # Outputs from merged-FASTA + rRNA reference helpers
     File merged_demo_fasta = merge_fastas_with_prefix.merged_fasta
     File merged_demo_fasta_index = merge_fastas_with_prefix.merged_fasta_index
     File rrna_fasta = download_rrna_reference.fasta
     # Output from 10X H5 data download
     File tenx_h5_matrix = download_10x_h5_data.h5_matrix
+    # Outputs from PRS-CSx test data download
+    File prscsx_eur_sumstats = download_prscsx_data.eur_sumstats
+    File prscsx_eas_sumstats = download_prscsx_data.eas_sumstats
+    File prscsx_bim_file = download_prscsx_data.bim_file
+    File prscsx_eur_ref_tarball = download_prscsx_data.eur_ref_tarball
+    File prscsx_eas_ref_tarball = download_prscsx_data.eas_ref_tarball
+    File prscsx_snpinfo_file = download_prscsx_data.snpinfo_file
+    # Outputs from MultiSuSiE synthetic data generation
+    Array[String] multisusie_population_names = generate_multisusie_data.population_names
+    Array[File] multisusie_sumstats = generate_multisusie_data.sumstats
+    Array[File] multisusie_ld_matrices = generate_multisusie_data.ld_matrices
+    Array[File] gwaslab_converted_sumstats = convert_sumstats_to_gwaslab.gwaslab_sumstats
     # Validation report summarizing all outputs
     File validation_report = validate_outputs.report
   }
@@ -329,6 +369,7 @@ task validate_outputs {
     glimpse2_truth_vcf_index: "GLIMPSE2 truth VCF index to validate"
     sjl_tile_rds: "Synthetic SJL tile RDS file to validate"
     sjl_border_points_csv: "Synthetic SJL border points CSV file to validate"
+    metal_gwas_files: "Synthetic METAL GWAS summary statistics files to validate"
     jcast_rmats_output: "JCAST rMATS output tarball to validate"
     jcast_gtf_file: "JCAST Ensembl GTF annotation file to validate"
     jcast_genome_fasta: "JCAST Ensembl genome FASTA file to validate"
@@ -337,10 +378,19 @@ task validate_outputs {
     pao1_dict: "PAO1 reference FASTA dictionary file to validate"
     pao1_gtf: "PAO1 NCBI RefSeq GTF annotation file to validate"
     pao1_gff3: "PAO1 NCBI RefSeq GFF3 annotation file to validate"
+    gwaslab_sumstats: "GWASLab example GWAS summary statistics file to validate"
     merged_demo_fasta: "Merged FASTA produced by merge_fastas_with_prefix to validate"
     merged_demo_fasta_index: "Index for the merged FASTA to validate"
     rrna_fasta: "Human 45S rRNA precursor FASTA from download_rrna_reference to validate"
     h5_matrix: "10X filtered feature-barcode matrix H5 file from download_10x_h5_data to validate"
+    prscsx_eur_sumstats: "PRS-CSx EUR example summary statistics to validate"
+    prscsx_eas_sumstats: "PRS-CSx EAS example summary statistics to validate"
+    prscsx_bim_file: "PRS-CSx example bim file to validate"
+    prscsx_eur_ref_tarball: "PRS-CSx EUR chr22 LD reference tarball to validate"
+    prscsx_eas_ref_tarball: "PRS-CSx EAS chr22 LD reference tarball to validate"
+    prscsx_snpinfo_file: "PRS-CSx chr22 SNP information file to validate"
+    multisusie_sumstats: "Array of per-population summary statistics files from generate_multisusie_data to validate"
+    multisusie_ld_matrices: "Array of per-population LD matrix files from generate_multisusie_data to validate"
     cpu_cores: "Number of CPU cores to use for validation"
     memory_gb: "Memory allocation in GB for the task"
   }
@@ -401,6 +451,7 @@ task validate_outputs {
     File glimpse2_truth_vcf_index
     File sjl_tile_rds
     File sjl_border_points_csv
+    Array[File] metal_gwas_files
     File jcast_rmats_output
     File jcast_gtf_file
     File jcast_genome_fasta
@@ -409,10 +460,19 @@ task validate_outputs {
     File pao1_dict
     File pao1_gtf
     File pao1_gff3
+    File gwaslab_sumstats
     File merged_demo_fasta
     File merged_demo_fasta_index
     File rrna_fasta
     File h5_matrix
+    File prscsx_eur_sumstats
+    File prscsx_eas_sumstats
+    File prscsx_bim_file
+    File prscsx_eur_ref_tarball
+    File prscsx_eas_ref_tarball
+    File prscsx_snpinfo_file
+    Array[File] multisusie_sumstats
+    Array[File] multisusie_ld_matrices
     Int cpu_cores = 1
     Int memory_gb = 2
   }
@@ -501,6 +561,9 @@ task validate_outputs {
     validate_file "~{glimpse2_truth_vcf_index}" "GLIMPSE2 truth VCF index" || validation_passed=false
     validate_file "~{sjl_tile_rds}" "SJL synthetic tile RDS" || validation_passed=false
     validate_file "~{sjl_border_points_csv}" "SJL synthetic border points CSV" || validation_passed=false
+    for gwas_file in ~{sep=" " metal_gwas_files}; do
+      validate_file "$gwas_file" "METAL synthetic GWAS summary statistics" || validation_passed=false
+    done
     validate_file "~{jcast_rmats_output}" "JCAST rMATS output tarball" || validation_passed=false
     validate_file "~{jcast_gtf_file}" "JCAST Ensembl GTF file" || validation_passed=false
     validate_file "~{jcast_genome_fasta}" "JCAST Ensembl genome FASTA" || validation_passed=false
@@ -509,10 +572,25 @@ task validate_outputs {
     validate_file "~{pao1_dict}" "PAO1 reference FASTA dict" || validation_passed=false
     validate_file "~{pao1_gtf}" "PAO1 NCBI RefSeq GTF" || validation_passed=false
     validate_file "~{pao1_gff3}" "PAO1 NCBI RefSeq GFF3" || validation_passed=false
+    validate_file "~{gwaslab_sumstats}" "GWASLab example summary statistics" || validation_passed=false
     validate_file "~{merged_demo_fasta}" "Merged demo FASTA" || validation_passed=false
     validate_file "~{merged_demo_fasta_index}" "Merged demo FASTA index" || validation_passed=false
     validate_file "~{rrna_fasta}" "Human 45S rRNA precursor FASTA" || validation_passed=false
     validate_file "~{h5_matrix}" "10X H5 matrix" || validation_passed=false
+    validate_file "~{prscsx_eur_sumstats}" "PRS-CSx EUR summary statistics" || validation_passed=false
+    validate_file "~{prscsx_eas_sumstats}" "PRS-CSx EAS summary statistics" || validation_passed=false
+    validate_file "~{prscsx_bim_file}" "PRS-CSx example bim file" || validation_passed=false
+    validate_file "~{prscsx_eur_ref_tarball}" "PRS-CSx EUR chr22 LD reference tarball" || validation_passed=false
+    validate_file "~{prscsx_eas_ref_tarball}" "PRS-CSx EAS chr22 LD reference tarball" || validation_passed=false
+    validate_file "~{prscsx_snpinfo_file}" "PRS-CSx chr22 SNP information file" || validation_passed=false
+
+    # Validate MultiSuSiE synthetic data files
+    for sumstats_file in ~{sep=' ' multisusie_sumstats}; do
+      validate_file "$sumstats_file" "MultiSuSiE summary statistics file" || validation_passed=false
+    done
+    for ld_file in ~{sep=' ' multisusie_ld_matrices}; do
+      validate_file "$ld_file" "MultiSuSiE LD matrix file" || validation_passed=false
+    done
 
     # Additional check: Verify no N bases in clean amplicon
     echo "" >> validation_report.txt
@@ -528,7 +606,7 @@ task validate_outputs {
     {
       echo ""
       echo "=== Validation Summary ==="
-      echo "Total files validated: 65"
+      echo "Total files validated: 74"
     } >> validation_report.txt
 
     if [[ "$validation_passed" == "true" ]]; then

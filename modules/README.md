@@ -84,12 +84,16 @@ In anticipation of the proposed WDL v1.4 [module manifest spec](https://github.c
 | `ww-gdc` | GDC Data Downloader | `getwilds/gdc-client:2.3.0` | Download files from GDC using manifest files or file UUIDs |
 | `ww-gffread` | GFFRead Annotation Converter | `getwilds/gffread:0.12.7` | Normalize and convert GTF/GFF3 annotation files for use in RNA-seq pipelines |
 | `ww-glimpse2` | GLIMPSE2 Imputation | `getwilds/glimpse2:2.0.1-infofix` | Low-coverage whole genome sequencing imputation including reference panel preparation and phasing |
+| `ww-gwaslab` | GWASLab | `getwilds/gwaslab:4.2.1` | Standardize, quality-control, and visualize GWAS summary statistics |
 | `ww-ichorcna` | Tumor Fraction Estimator | `getwilds/ichorcna:0.2.0` | Estimate tumor fraction with ichorCNA |
 | `ww-jcast` | JCAST Alternative Splicing | `getwilds/jcast:0.3.5` | Translate alternative splicing events from rMATS output into protein sequences |
 | `ww-manta` | Structural Variant Caller | `getwilds/manta:1.6.0` | Call structural variants with Manta |
 | `ww-megahit` | MEGAHIT Metagenome Assembler | `getwilds/megahit:1.2.9` | De novo metagenome assembly using MEGAHIT |
+| `ww-metal` | METAL GWAS Meta-Analysis | `getwilds/metal:2020-05-05` | Meta-analysis of GWAS summary statistics across studies using METAL |
 | `ww-multiqc` | MultiQC Report Aggregator | `getwilds/multiqc:1.33` | Aggregate results from multiple bioinformatics tools into a single interactive HTML report |
+| `ww-multisusie` | MultiSuSiE Multi-Ancestry Fine-Mapping | `getwilds/multisusie:1.0` | Multi-ancestry statistical fine-mapping from per-population GWAS summary statistics and LD matrices |
 | `ww-pairtree` | Cancer Phylogeny Reconstructor | `getwilds/pairtree:1.0.1` | Reconstruct cancer evolutionary trees from multi-sample bulk DNA sequencing data with Pairtree |
+| `ww-prscsx` | PRS-CSx Polygenic Prediction | `getwilds/prscsx:1.1.0` | Cross-ancestry polygenic prediction from multi-population GWAS summary statistics and LD reference panels |
 | `ww-rmats-turbo` | rMATS-turbo Splicing Analysis | `getwilds/rmats-turbo:4.3.0` | Detect and quantify differential alternative splicing events from RNA-seq data |
 | `ww-rseqc` | RSeQC Quality Control | `getwilds/rseqc:5.0.4` | Run comprehensive quality control metrics on aligned RNA-seq data |
 | `ww-salmon` | Salmon Transcript Quantifier | `getwilds/salmon:1.10.3` | Build Salmon index and quantify transcript expression from RNA-seq reads |

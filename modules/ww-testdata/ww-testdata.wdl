@@ -2257,3 +2257,383 @@ task generate_test_geodata {
     memory: "~{memory_gb} GB"
   }
 }
+
+task download_prscsx_data {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Downloads PRS-CSx test data: the upstream chromosome 22 example GWAS summary statistics and bim file, plus 1000 Genomes EUR and EAS LD reference panels trimmed to chromosome 22. WARNING: the full reference tarballs (about 4.5 GB each) are streamed through the task to extract chromosome 22, so expect roughly 9 GB of download traffic."
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        eur_sumstats: "Example EUR GWAS summary statistics (chromosome 22, 1000 SNPs)",
+        eas_sumstats: "Example EAS GWAS summary statistics (chromosome 22, 1000 SNPs)",
+        bim_file: "Example target dataset PLINK bim file (chromosome 22, 1000 SNPs)",
+        eur_ref_tarball: "EUR 1000 Genomes LD reference panel tarball containing only chromosome 22",
+        eas_ref_tarball: "EAS 1000 Genomes LD reference panel tarball containing only chromosome 22",
+        snpinfo_file: "1000 Genomes PRS-CSx SNP information file filtered to chromosome 22"
+    }
+  }
+
+  parameter_meta {
+    cpu_cores: "Number of CPU cores to use for downloading"
+    memory_gb: "Memory allocation in GB for the task"
+    docker_image: "Docker image to use for this task (needs wget, tar, awk)"
+  }
+
+  input {
+    Int cpu_cores = 1
+    Int memory_gb = 2
+    String docker_image = "getwilds/bcftools:1.19"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    # Example summary statistics and bim file from the PRS-CSx repository
+    # Pinned to a commit so the test data cannot change under us
+    UPSTREAM_URL="https://raw.githubusercontent.com/getian107/PRScsx/bdf5f30e5e5e9aa9f357ec31b4d0eca7d155e9a8/test_data"
+    for f in EUR_sumstats.txt EAS_sumstats.txt test.bim; do
+      wget --tries=5 --waitretry=10 --retry-connrefused -q -O "${f}" "${UPSTREAM_URL}/${f}"
+    done
+
+    # 1000 Genomes LD reference panels from the PRS-CSx authors' alternative download site
+    REF_URL="https://personal.broadinstitute.org/hhuang//public//PRS-CSx/Reference/1KG"
+
+    # SNP information file (about 100 MB), keeping only the header and chromosome 22
+    wget --tries=5 --waitretry=10 --retry-connrefused -q -O - "${REF_URL}/snpinfo_mult_1kg_hm3" \
+      | awk 'NR == 1 || $1 == 22' > snpinfo_mult_1kg_hm3.chr22
+
+    # Each panel is a single tarball of about 4.5 GB, and gzip cannot be seeked, so the tarball is
+    # streamed and only the chromosome 22 block file is extracted (nothing large is written to disk)
+    for pop in eur eas; do
+      mkdir -p "extract_${pop}"
+      attempt=1
+      until wget -q -O - "${REF_URL}/ldblk_1kg_${pop}.tar.gz" \
+          | tar -xzf - -C "extract_${pop}" --wildcards "*ldblk_1kg_chr22.hdf5"; do
+        if [ "${attempt}" -ge 3 ]; then
+          echo "Failed to stream ldblk_1kg_${pop}.tar.gz after ${attempt} attempts" >&2
+          exit 1
+        fi
+        attempt=$((attempt + 1))
+        rm -rf "extract_${pop}"
+        mkdir -p "extract_${pop}"
+        sleep 10
+      done
+      ls -la "extract_${pop}/ldblk_1kg_${pop}/"
+      tar -czf "ldblk_1kg_${pop}.chr22.tar.gz" -C "extract_${pop}" "ldblk_1kg_${pop}"
+      rm -rf "extract_${pop}"
+    done
+
+    echo "PRS-CSx test data preparation complete"
+    ls -la
+  >>>
+
+  output {
+    File eur_sumstats = "EUR_sumstats.txt"
+    File eas_sumstats = "EAS_sumstats.txt"
+    File bim_file = "test.bim"
+    File eur_ref_tarball = "ldblk_1kg_eur.chr22.tar.gz"
+    File eas_ref_tarball = "ldblk_1kg_eas.chr22.tar.gz"
+    File snpinfo_file = "snpinfo_mult_1kg_hm3.chr22"
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
+task generate_multisusie_data {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Generates synthetic multi-ancestry GWAS summary statistics and LD matrices (3 populations) with two causal variants for testing MultiSuSiE. The outcome is scaled to variance 1 in every population, so var_y is 1.0 for all populations."
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        population_names: "Names of the three simulated populations (POP1, POP2, POP3)",
+        sumstats: "Per-population summary statistics files (SNP, A1, A2, BETA, SE), one per population",
+        ld_matrices: "Per-population LD correlation matrices (tab-delimited, no header), one per population"
+    }
+  }
+
+  parameter_meta {
+    n_samples: "Number of simulated individuals per population (also the GWAS sample size)"
+    n_variants: "Number of simulated variants (must be at least 31 to include both causal variants)"
+    seed: "Random seed for reproducibility"
+    cpu_cores: "Number of CPU cores allocated for the task"
+    memory_gb: "Memory allocated for the task in GB"
+    docker_image: "Docker image to use for this task (needs numpy and scipy)"
+  }
+
+  input {
+    Int n_samples = 500
+    Int n_variants = 50
+    Int seed = 42
+    Int cpu_cores = 1
+    Int memory_gb = 4
+    String docker_image = "getwilds/multisusie:1.0"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -so generate_multisusie_data.py \
+      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/add-multisusie-module/modules/ww-multisusie/generate_multisusie_data.py"
+
+    python generate_multisusie_data.py \
+      --n-samples ~{n_samples} \
+      --n-variants ~{n_variants} \
+      --seed ~{seed}
+  >>>
+
+  output {
+    Array[String] population_names = ["POP1", "POP2", "POP3"]
+    Array[File] sumstats = ["POP1.sumstats.tsv", "POP2.sumstats.tsv", "POP3.sumstats.tsv"]
+    Array[File] ld_matrices = ["POP1.ld.tsv", "POP2.ld.tsv", "POP3.ld.tsv"]
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
+task download_gwaslab_test_data {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Downloads a small example GWAS summary statistics file from the GWASLab repository for testing GWAS summary statistics QC and visualization"
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        sumstats: "Small (64 row) GWAS summary statistics TSV with intentionally messy records (duplicates, multiallelic variants, malformed IDs) for exercising QC, genome build GRCh37/hg19"
+    }
+  }
+
+  parameter_meta {
+    cpu_cores: "Number of CPU cores to use for downloading"
+    memory_gb: "Memory allocation in GB for the task"
+    docker_image: "Docker image to use for this task"
+  }
+
+  input {
+    Int cpu_cores = 1
+    Int memory_gb = 2
+    String docker_image = "getwilds/samtools:1.11"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    # Pinned to a specific GWASLab commit so the test data cannot change under us
+    BASE_URL="https://raw.githubusercontent.com/Cloufield/gwaslab/8657d6880508023ad7906cbd0888daa0ea76f234/examples/0_sample_data/toy_data"
+
+    echo "Downloading GWASLab example summary statistics..."
+    timeout 300 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -nv --no-check-certificate \
+      -O "gwaslab_dirty_sumstats.tsv" "${BASE_URL}/dirty_sumstats.tsv"
+
+    # Fail early if the download is empty
+    test -s gwaslab_dirty_sumstats.tsv
+
+    echo "Test data preparation complete"
+    ls -la gwaslab_dirty_sumstats.tsv
+  >>>
+
+  output {
+    File sumstats = "gwaslab_dirty_sumstats.tsv"
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
+task convert_sumstats_to_gwaslab {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Converts simple summary statistics tables (SNP, A1, A2, BETA, and SE or P) into the GWASLab-style table expected by ww-gwaslab and ww-gwas-meta (SNPID, rsID, CHR, POS, EA, NEA, BETA, SE, P). Chromosome and position come from a PLINK bim file if provided, otherwise synthetic positions are assigned in file order. The conversion script (convert_sumstats_to_gwaslab.py) lives in modules/ww-testdata/ and is downloaded by the task at runtime."
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        gwaslab_sumstats: "Per-input tab-delimited summary statistics with columns SNPID, rsID, CHR, POS, EA, NEA, BETA, SE, P, in the same order as the inputs"
+    }
+  }
+
+  parameter_meta {
+    sumstats: "Summary statistics files with columns SNP, A1, A2, BETA, and at least one of SE or P"
+    bim_file: "Optional PLINK bim file giving CHR and POS by SNP ID; variants not in the bim file are dropped. If unset, CHR is 1 and POS is 1000 times the row number, so rows keep their input order after sorting by position"
+    cpu_cores: "Number of CPU cores allocated for the task"
+    memory_gb: "Memory allocated for the task in GB"
+    docker_image: "Docker image to use for this task (needs curl, pandas, and scipy)"
+  }
+
+  input {
+    Array[File] sumstats
+    File? bim_file
+    Int cpu_cores = 1
+    Int memory_gb = 2
+    String docker_image = "getwilds/gwaslab:4.2.1"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -so convert_sumstats_to_gwaslab.py \
+      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/add-gwas-meta-pipeline/modules/ww-testdata/convert_sumstats_to_gwaslab.py"
+
+    python convert_sumstats_to_gwaslab.py \
+      ~{if defined(bim_file) then "--bim " + bim_file else ""} \
+      --sumstats ~{sep=" " sumstats}
+  >>>
+
+  output {
+    Array[File] gwaslab_sumstats = read_lines("gwaslab_input_manifest.txt")
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
+task simulate_gwas_from_pgen {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Simulates per-population GWAS summary statistics from the genotypes of a PLINK 2 fileset. A few evenly spaced common variants are given the same effect on a quantitative phenotype, the samples are split into populations, and PLINK 2 runs a linear regression in each, so the statistics are consistent with the LD of the genotypes. Useful for testing LD-based steps such as clumping and fine-mapping, where variant IDs and LD must match a reference panel. The simulation script (simulate_gwas_from_pgen.sh) lives in modules/ww-testdata/ and is downloaded by the task at runtime."
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        sumstats: "Per-population summary statistics (SNPID, rsID, CHR, POS, EA, NEA, BETA, SE, P), one per population, where SNPID and rsID are the pvar variant ID",
+        min_sample_size: "Number of samples in the smallest population (populations differ by at most one sample), for use as the GWAS sample size"
+    }
+  }
+
+  parameter_meta {
+    pgen: "PLINK 2 binary genotype file"
+    pvar: "PLINK 2 variant information file"
+    psam: "PLINK 2 sample information file"
+    n_populations: "Number of populations to create by splitting the samples (named POP1, POP2, ...)"
+    n_signals: "Number of evenly spaced common variants (minor allele frequency of at least 0.2) given a real effect"
+    effect_size: "Effect of each copy of the counted allele at a signal variant on the phenotype before standardization"
+    seed: "Random seed for reproducibility"
+    cpu_cores: "Number of CPU cores allocated for the task"
+    memory_gb: "Memory allocated for the task in GB"
+    docker_image: "Docker image to use for this task (needs PLINK 2, bash, awk, and wget)"
+  }
+
+  input {
+    File pgen
+    File pvar
+    File psam
+    Int n_populations = 2
+    Int n_signals = 3
+    Float effect_size = 0.3
+    Int seed = 42
+    Int cpu_cores = 2
+    Int memory_gb = 8
+    String docker_image = "getwilds/plink:2.0.0-b.1.6"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    wget --tries=3 --waitretry=5 --timeout=60 --retry-connrefused -q -O simulate_gwas_from_pgen.sh \
+      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/add-gwas-meta-pipeline/modules/ww-testdata/simulate_gwas_from_pgen.sh"
+
+    # Stage the three files under one prefix so PLINK 2 can find them
+    mkdir -p input
+    ln -s "~{pgen}" input/data.pgen
+    ln -s "~{pvar}" input/data.pvar
+    ln -s "~{psam}" input/data.psam
+
+    bash simulate_gwas_from_pgen.sh input/data ~{n_populations} ~{n_signals} ~{effect_size} ~{seed} ~{cpu_cores} ~{memory_gb * 1000}
+  >>>
+
+  output {
+    Array[File] sumstats = read_lines("sumstats_manifest.txt")
+    Int min_sample_size = read_int("min_sample_size.txt")
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
+task generate_metal_gwas_data {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Generate small synthetic GWAS summary statistics files (one per study) for testing the ww-metal module"
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+      gwas_files: "Array of tab-delimited summary statistics files (columns: MarkerName, Allele1, Allele2, Freq1, Beta, SE, P, N), one per synthetic study"
+    }
+  }
+
+  parameter_meta {
+    num_studies: "Number of synthetic studies (files) to generate"
+    num_markers: "Number of markers per study"
+    cpu_cores: "Number of CPU cores to use"
+    memory_gb: "Memory allocation in GB"
+    docker_image: "Docker image to use for this task"
+  }
+
+  input {
+    Int num_studies = 3
+    Int num_markers = 500
+    Int cpu_cores = 1
+    Int memory_gb = 2
+    String docker_image = "getwilds/samtools:1.11"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    # Every study shares the same markers; every 25th marker carries a true effect
+    # of 0.3 and all others are null. Noise is seeded per study so output is reproducible.
+    for study in $(seq 1 ~{num_studies}); do
+      awk -v study="$study" -v n="~{num_markers}" '
+        function abs(x) { return x < 0 ? -x : x }
+        function normal() {
+          return sqrt(-2 * log(1 - rand())) * cos(6.283185307 * rand())
+        }
+        # Two-sided normal p-value, Abramowitz and Stegun 7.1.26 approximation of erfc
+        function pval(z,    x, t, poly) {
+          x = abs(z) / sqrt(2)
+          t = 1 / (1 + 0.3275911 * x)
+          poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))))
+          return poly * exp(-x * x)
+        }
+        BEGIN {
+          srand(study)
+          OFS = "\t"
+          print "MarkerName", "Allele1", "Allele2", "Freq1", "Beta", "SE", "P", "N"
+          samples = 2000 + 500 * study
+          for (i = 1; i <= n; i++) {
+            true_beta = (i % 25 == 0) ? 0.3 : 0
+            freq = 0.1 + 0.8 * rand()
+            se = 1 / sqrt(samples * 2 * freq * (1 - freq))
+            beta = true_beta + se * normal()
+            printf "chr1:%d\tA\tG\t%.4f\t%.5f\t%.5f\t%.4g\t%d\n", i * 1000, freq, beta, se, pval(beta / se), samples
+          }
+        }
+      ' > "study_${study}.txt"
+    done
+  >>>
+
+  output {
+    Array[File] gwas_files = glob("study_*.txt")
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}

@@ -21,7 +21,7 @@ Rather than maintaining large static test datasets, `ww-testdata` enables:
 
 This module is part of the [WILDS WDL Library](https://github.com/getwilds/wilds-wdl-library) and contains:
 
-- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `download_jcast_test_data`, `download_pao1_ref`
+- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `generate_metal_gwas_data`, `download_jcast_test_data`, `download_prscsx_data`, `download_pao1_ref`, `generate_multisusie_data`, `download_gwaslab_test_data`, `convert_sumstats_to_gwaslab`, `simulate_gwas_from_pgen`
 - **Test workflow**: `testrun.wdl` (demonstration workflow that executes all tasks)
 
 ## Usage
@@ -857,6 +857,131 @@ call jcast_tasks.jcast {
 }
 ```
 
+### download_prscsx_data
+
+Downloads PRS-CSx test data: the upstream chromosome 22 example GWAS summary statistics (EUR and EAS) and bim file, plus 1000 Genomes EUR and EAS LD reference panels trimmed to chromosome 22.
+
+**Use Case**: PRS-CSx needs multi-population summary statistics, a target bim file, and LD reference panels. The official panels are about 4.5 GB each and only ship as one tarball per population, so this task streams each tarball, keeps only the chromosome 22 block file, and repackages it with the same directory layout.
+
+**Download size warning**: Each panel tarball must be streamed in full to reach chromosome 22, so a run transfers roughly 9 GB (nothing large is stored on disk, but expect several minutes to tens of minutes depending on bandwidth).
+
+**Inputs**:
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 2)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/bcftools:1.19`)
+
+**Outputs**:
+- `eur_sumstats` (File): Example EUR GWAS summary statistics (chromosome 22, 1000 SNPs)
+- `eas_sumstats` (File): Example EAS GWAS summary statistics (chromosome 22, 1000 SNPs)
+- `bim_file` (File): Example target dataset PLINK bim file (chromosome 22, 1000 SNPs)
+- `eur_ref_tarball` (File): EUR 1000 Genomes LD reference panel tarball with chromosome 22 only
+- `eas_ref_tarball` (File): EAS 1000 Genomes LD reference panel tarball with chromosome 22 only
+- `snpinfo_file` (File): 1000 Genomes PRS-CSx SNP information file filtered to chromosome 22
+
+**Data Source**: Example files from https://github.com/getian107/PRScsx (pinned commit `bdf5f30`); LD panels from https://personal.broadinstitute.org/hhuang//public//PRS-CSx/Reference/1KG
+
+**Example Usage**:
+```wdl
+call testdata.download_prscsx_data { }
+
+call prscsx_tasks.prscsx {
+  input:
+    sample_name = "demo_trait",
+    sumstats_files = [download_prscsx_data.eur_sumstats, download_prscsx_data.eas_sumstats],
+    n_gwas = [200000, 100000],
+    populations = ["EUR", "EAS"],
+    bim_file = download_prscsx_data.bim_file,
+    ref_tarballs = [download_prscsx_data.eur_ref_tarball, download_prscsx_data.eas_ref_tarball],
+    snpinfo_file = download_prscsx_data.snpinfo_file,
+    chromosomes = "22"
+}
+```
+
+### download_gwaslab_test_data
+
+Downloads a small example GWAS summary statistics file from the GWASLab repository (pinned to a specific commit).
+
+**Use Case**: When testing the ww-gwaslab module, you need GWAS summary statistics to run QC and plotting. This file is small (64 rows, genome build GRCh37/hg19) and intentionally messy, containing duplicated, multiallelic, and malformed variant records that exercise GWASLab's standardization and QC steps.
+
+**Inputs**:
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 2)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/samtools:1.11`)
+
+**Outputs**:
+- `sumstats` (File): Tab-delimited GWAS summary statistics with columns SNPID, CHR, POS, EA, NEA, EAF, BETA, SE, CHISQ, Z, OR, OR_95L, OR_95U, P, MLOG10P, N, N_CONTROL, N_CASE, DIRECTION, NOTE
+
+**Data Source**: https://github.com/Cloufield/gwaslab/tree/main/examples/0_sample_data/toy_data (GWASLab is GPL-3.0 licensed; the file is downloaded at runtime and not redistributed in this repository).
+
+**Example Usage**:
+```wdl
+call testdata.download_gwaslab_test_data { }
+
+call gwaslab_tasks.sumstats_qc {
+  input:
+    sumstats = download_gwaslab_test_data.sumstats,
+    sample_name = "demo",
+    genome_build = "19"
+}
+```
+
+### convert_sumstats_to_gwaslab
+
+Converts simple summary statistics tables into the GWASLab-style table used by `ww-gwaslab` and `ww-gwas-meta`, so that tool-specific example data (PRS-CSx, MultiSuSiE) can be used as input to the pipeline.
+
+**Use Case**: The PRS-CSx and MultiSuSiE example data are `SNP`, `A1`, `A2`, `BETA`, plus `SE` or `P` tables with no chromosome or position. This task adds `CHR` and `POS` (from a PLINK bim file, or synthetic ascending positions if none is given), derives `SE` from `BETA` and `P` or `P` from `BETA` and `SE` when one is missing, and writes `SNPID`, `rsID`, `CHR`, `POS`, `EA`, `NEA`, `BETA`, `SE`, `P`. When deriving `SE`, rows with a `BETA` of exactly 0 are dropped because `SE` cannot be recovered. The conversion script (`convert_sumstats_to_gwaslab.py`) lives in `modules/ww-testdata/` and is downloaded by the task at runtime.
+
+**Inputs**:
+- `sumstats` (Array[File]): Summary statistics files with columns `SNP`, `A1`, `A2`, `BETA`, and at least one of `SE` or `P`
+- `bim_file` (File?): Optional PLINK bim file giving `CHR` and `POS` by SNP ID; variants not in the bim file are dropped
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 2)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/gwaslab:4.2.1`, needs curl, pandas, and scipy)
+
+**Outputs**:
+- `gwaslab_sumstats` (Array[File]): One converted file per input, in the same order
+
+**Example Usage**:
+```wdl
+call testdata.download_prscsx_data { }
+
+call testdata.convert_sumstats_to_gwaslab {
+  input:
+    sumstats = [download_prscsx_data.eur_sumstats, download_prscsx_data.eas_sumstats],
+    bim_file = download_prscsx_data.bim_file
+}
+```
+
+### simulate_gwas_from_pgen
+
+Simulates per-population GWAS summary statistics from the genotypes of a PLINK 2 fileset.
+
+**Use Case**: LD-based steps such as clumping and fine-mapping need summary statistics that are consistent with the LD of a genotype reference panel, with variant IDs that match it. This task plants a few evenly spaced common variants (minor allele frequency of at least 0.2) with the same effect on a standardized quantitative phenotype, splits the samples into populations by taking every n-th sample, and runs a PLINK 2 linear regression (`--glm`) in each. Because the statistics come from the real genotypes, signals appear as clusters of variants in LD with the causal variant, as in a real GWAS. The simulation script (`simulate_gwas_from_pgen.sh`) lives in `modules/ww-testdata/` and is downloaded by the task at runtime.
+
+**Inputs**:
+- `pgen`, `pvar`, `psam` (File): PLINK 2 fileset to simulate from
+- `n_populations` (Int): Number of populations to create, named `POP1`, `POP2`, ... (default: 2)
+- `n_signals` (Int): Number of evenly spaced common variants given a real effect (default: 3)
+- `effect_size` (Float): Effect of each copy of the counted allele at a signal variant on the phenotype before standardization (default: 0.3)
+- `seed` (Int): Random seed for reproducibility (default: 42)
+- `cpu_cores` (Int): CPU allocation (default: 2)
+- `memory_gb` (Int): Memory allocation (default: 8)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/plink:2.0.0-b.1.6`, needs PLINK 2, bash, awk, and wget)
+
+**Outputs**:
+- `sumstats` (Array[File]): Per-population summary statistics (`SNPID`, `rsID`, `CHR`, `POS`, `EA`, `NEA`, `BETA`, `SE`, `P`), where `SNPID` and `rsID` are the pvar variant ID
+- `min_sample_size` (Int): Number of samples in the smallest population (populations differ by at most one sample), for use as the GWAS sample size
+
+**Example Usage**:
+```wdl
+call testdata.simulate_gwas_from_pgen {
+  input:
+    pgen = vcf_to_pgen.pgen,
+    pvar = vcf_to_pgen.pvar,
+    psam = vcf_to_pgen.psam
+}
+```
+
 ### download_glimpse2_truth_vcf
 
 Downloads high-coverage truth genotypes from 1000 Genomes for GLIMPSE2 concordance validation. Uses the same high-coverage phased dataset as the reference panel but extracts only the validation sample.
@@ -911,6 +1036,20 @@ Generates synthetic tile and border points data for testing the `ww-sjl` module 
 - `tile_rds` (File): Synthetic tile RDS file with 5 geographic points across two timezones
 - `border_points_csv` (File): Synthetic border points CSV with matching timezone/latitude entries and sunrise/sunset averages in seconds from midnight
 
+### generate_metal_gwas_data
+
+Generates small synthetic GWAS summary statistics files (one per study) for testing the `ww-metal` module. All studies share the same markers; every 25th marker carries a true effect (beta 0.3) and the rest are null, with per-study seeded noise so output is reproducible. Generated with an inline `awk` script, so no downloads are needed.
+
+**Inputs**:
+- `num_studies` (Int): Number of synthetic studies (files) to generate (default: 3)
+- `num_markers` (Int): Number of markers per study (default: 500)
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 2)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/samtools:1.11`)
+
+**Outputs**:
+- `gwas_files` (Array[File]): Tab-delimited summary statistics files with columns `MarkerName`, `Allele1`, `Allele2`, `Freq1`, `Beta`, `SE`, `P`, `N`
+
 ### download_pao1_ref
 
 Downloads the Pseudomonas aeruginosa PAO1 reference genome (FASTA + GTF + GFF3) from NCBI RefSeq (assembly GCF_000006765.1 / ASM676v1) for use in bacterial RNA-seq test runs. The downloaded GTF uses the classic NCBI bacterial layout (~5573 CDS rows, ~5697 gene rows, only ~106 exon rows for tRNAs/rRNAs), making it the canonical input for testing the `ww-gffread` `normalize_gtf` task. The GFF3 is the same annotation in GFF3 form, used for testing the `ww-gffread` `gff3_to_gtf` task.
@@ -927,6 +1066,40 @@ Downloads the Pseudomonas aeruginosa PAO1 reference genome (FASTA + GTF + GFF3) 
 - `dict` (File): Samtools FASTA dictionary file (.dict)
 - `gtf` (File): NCBI RefSeq GTF annotation for PAO1
 - `gff3` (File): NCBI RefSeq GFF3 annotation for PAO1
+
+### generate_multisusie_data
+
+Generates synthetic multi-ancestry GWAS summary statistics and LD matrices for three populations (POP1, POP2, POP3) for zero-config testing of `ww-multisusie`. Genotypes are simulated with AR(1) correlation between neighboring variants (LD blocks) and population-specific allele frequencies. Two causal variants are planted: `rs11` (shared across all three populations) and `rs31` (POP1 only). The outcome is scaled to variance 1 in every population, so `var_y` is 1.0 for all populations, and the GWAS sample size equals `n_samples`. The simulation script (`generate_multisusie_data.py`) lives in `modules/ww-multisusie/` and is downloaded by the task at runtime.
+
+**Inputs**:
+- `n_samples` (Int): Number of simulated individuals per population, also the GWAS sample size (default: 500)
+- `n_variants` (Int): Number of simulated variants, at least 31 so both causal variants are included (default: 50)
+- `seed` (Int): Random seed for reproducibility (default: 42)
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 4)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/multisusie:1.0`)
+
+**Outputs**:
+- `population_names` (Array[String]): Names of the three simulated populations (POP1, POP2, POP3)
+- `sumstats` (Array[File]): Per-population summary statistics files (`SNP`, `A1`, `A2`, `BETA`, `SE`), one per population
+- `ld_matrices` (Array[File]): Per-population LD correlation matrices (tab-delimited, no header), one per population
+
+**Data Source**: Simulated (no network access needed beyond downloading the script)
+
+**Example Usage**:
+```wdl
+call testdata.generate_multisusie_data { }
+call multisusie_tasks.multisusie_rss {
+  input:
+    sample_name = "demo_locus",
+    population_names = generate_multisusie_data.population_names,
+    sumstats = generate_multisusie_data.sumstats,
+    ld_matrices = generate_multisusie_data.ld_matrices,
+    population_sizes = [500, 500, 500],
+    var_y = [1.0, 1.0, 1.0],
+    mac_threshold = 0
+}
+```
 
 ## Data Sources
 
@@ -950,13 +1123,14 @@ All reference data is downloaded from authoritative public repositories:
 - **JCAST Repository**: rMATS output test files for alternative splicing proteomics testing
 - **NCBI RefSeq**: Pseudomonas aeruginosa PAO1 reference assembly (GCF_000006765.1) for bacterial RNA-seq testing
 - **10X Genomics**: 2,500 Wistar Rat PBMC example HDF5 matrix for single-cell analysis testing
+- **Simulated**: Synthetic multi-ancestry summary statistics and LD matrices for MultiSuSiE testing (generated, not downloaded)
 
 Data integrity is maintained through the use of stable URLs and version-pinned resources.
 
 ## Requirements
 
 ### Runtime Dependencies
-- **Containers**: `getwilds/samtools:1.11`, `getwilds/awscli:2.27.49`, `getwilds/bcftools:1.19`, `getwilds/deseq2:1.40.2`, `getwilds/r-utils:0.1.0`
+- **Containers**: `getwilds/samtools:1.11`, `getwilds/awscli:2.27.49`, `getwilds/bcftools:1.19`, `getwilds/deseq2:1.40.2`, `getwilds/r-utils:0.1.0`, `getwilds/multisusie:1.0`
 - **Tools**: samtools (for FASTA indexing and BAM processing), bcftools (for VCF processing), curl, aws CLI, R with DESeq2 and pasilla packages
 - **Network**: Internet access required for data downloads
 
@@ -984,10 +1158,12 @@ This module is specifically designed to support other WILDS modules:
 - **ww-glimpse2**: Genotype imputation (uses genetic maps, reference panels, and GL VCFs from GLIMPSE2 tasks)
 - **ww-consensus**: Consensus variant calling (uses gnomAD VCF from `download_gnomad_vcf`)
 - **ww-sjl / ww-jetlag**: Solar Jetlag tile processing (uses synthetic tile and border points from `generate_sjl_data`)
+- **ww-metal**: GWAS meta-analysis (uses synthetic summary statistics from `generate_metal_gwas_data`)
 - **ww-jcast**: Alternative splicing proteomics (uses rMATS test data from `download_jcast_test_data`)
 - **ww-umi-tools**: UMI-aware deduplication (uses synthetic UMI-tagged BAMs from `inject_synthetic_umis` for zero-config testing)
 - **ww-seurat**: Single-cell RNA-seq analysis (uses 10X filtered H5 matrix from `download_10x_h5_data`)
 - **ww-cellbender**: Ambient RNA removal from scRNA-seq data (uses 10X raw H5 matrix from `download_10x_raw_h5_data`)
+- **ww-multisusie**: Multi-ancestry fine-mapping (uses synthetic summary statistics and LD matrices from `generate_multisusie_data` for zero-config testing)
 - **Variant calling workflows**: GATK best practices (requires dbSNP, known indels, gnomAD)
 
 By centralizing test data downloads, `ww-testdata` enables:

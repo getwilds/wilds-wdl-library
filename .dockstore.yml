@@ -535,6 +535,22 @@ tools:
       branches:
         - main
 
+  - name: ww-gwaslab
+    subclass: WDL
+    primaryDescriptorPath: /modules/ww-gwaslab/ww-gwaslab.wdl
+    readMePath: /modules/ww-gwaslab/README.md
+    authors:
+      - name: Taylor Firman
+        email: tfirman@fredhutch.org
+        role: Research Informatics Data Scientist
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0009-0002-2052-1084
+    topic: WDL module for GWAS summary statistics quality control and visualization using GWASLab
+    enableAutoDois: true
+    filters:
+      branches:
+        - main
+
   - name: ww-ichorcna
     subclass: WDL
     primaryDescriptorPath: /modules/ww-ichorcna/ww-ichorcna.wdl
@@ -615,6 +631,22 @@ tools:
       branches:
         - main
 
+  - name: ww-metal
+    subclass: WDL
+    primaryDescriptorPath: /modules/ww-metal/ww-metal.wdl
+    readMePath: /modules/ww-metal/README.md
+    authors:
+      - name: Taylor Firman
+        email: tfirman@fredhutch.org
+        role: Research Informatics Data Scientist
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0009-0002-2052-1084
+    topic: WDL module for meta-analysis of GWAS summary statistics using METAL
+    enableAutoDois: true
+    filters:
+      branches:
+        - main
+
   - name: ww-multiqc
     subclass: WDL
     primaryDescriptorPath: /modules/ww-multiqc/ww-multiqc.wdl
@@ -631,6 +663,22 @@ tools:
       branches:
         - main
 
+  - name: ww-multisusie
+    subclass: WDL
+    primaryDescriptorPath: /modules/ww-multisusie/ww-multisusie.wdl
+    readMePath: /modules/ww-multisusie/README.md
+    authors:
+      - name: Taylor Firman
+        email: tfirman@fredhutch.org
+        role: Research Informatics Data Scientist
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0009-0002-2052-1084
+    topic: WDL module for multi-ancestry statistical fine-mapping using MultiSuSiE
+    enableAutoDois: true
+    filters:
+      branches:
+        - main
+
   - name: ww-pairtree
     subclass: WDL
     primaryDescriptorPath: /modules/ww-pairtree/ww-pairtree.wdl
@@ -642,6 +690,34 @@ tools:
         affiliation: Fred Hutch Cancer Center
         orcid: 0009-0002-2052-1084
     topic: WDL module for reconstructing cancer evolutionary trees from multi-sample bulk DNA sequencing data using Pairtree
+    enableAutoDois: true
+    filters:
+      branches:
+        - main
+
+  - name: ww-prscsx
+    subclass: WDL
+    primaryDescriptorPath: /modules/ww-prscsx/ww-prscsx.wdl
+    readMePath: /modules/ww-prscsx/README.md
+    authors:
+      - name: Taylor Firman
+        email: tfirman@fredhutch.org
+        role: Research Informatics Data Scientist
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0009-0002-2052-1084
+    topic: WDL module for cross-ancestry polygenic prediction using PRS-CSx
+
+  - name: ww-plink2
+    subclass: WDL
+    primaryDescriptorPath: /modules/ww-plink2/ww-plink2.wdl
+    readMePath: /modules/ww-plink2/README.md
+    authors:
+      - name: Taylor Firman
+        email: tfirman@fredhutch.org
+        role: Research Informatics Data Scientist
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0009-0002-2052-1084
+    topic: WDL module for whole-genome association, clumping, and population genetics analysis using PLINK 2
     enableAutoDois: true
     filters:
       branches:
@@ -1119,6 +1195,44 @@ workflows:
         affiliation: Fred Hutch Cancer Center
         orcid: 0000-0003-4484-3336
     topic: Convert paired FASTQ files to unmapped CRAM format using WILDS WDL modules
+    enableAutoDois: true
+    filters:
+      branches:
+        - main
+
+  - name: ww-gwas-meta
+    subclass: WDL
+    primaryDescriptorPath: /pipelines/ww-gwas-meta/ww-gwas-meta.wdl
+    readMePath: /pipelines/ww-gwas-meta/README.md
+    testParameterFiles:
+      - /pipelines/ww-gwas-meta/inputs.json
+    authors:
+      - name: Taylor Firman
+        email: tfirman@fredhutch.org
+        role: Research Informatics Data Scientist
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0009-0002-2052-1084
+      - name: Emma Bishop
+        email: ebishop@fredhutch.org
+        role: Research Informatics Data Scientist
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0000-0003-4484-3336
+      - name: Nasa Sinnott-Armstrong
+        email: nasa@fredhutch.org
+        role: Assistant Professor
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0000-0003-4490-0601
+      - name: Stephanie Gogarten
+        email: sgogarte@fredhutch.org
+        role: Data Scientist
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0000-0002-7231-9745
+      - name: Oona Shigeno Risse-Adams
+        email: orissead@fredhutch.org
+        role: PhD Student
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0000-0002-4350-663X
+    topic: WDL workflow for multi-ancestry GWAS summary statistics QC, PRS-CSx polygenic prediction, and MultiSuSiE fine-mapping
     enableAutoDois: true
     filters:
       branches:
