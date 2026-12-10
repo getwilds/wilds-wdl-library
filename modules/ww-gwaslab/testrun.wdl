@@ -52,6 +52,17 @@ workflow gwaslab_example {
       memory_gb = 4
   }
 
+  # Restrict both populations to a small region before aligning, as the ww-gwas-meta pipeline does per locus
+  call ww_gwaslab.export_sumstats as export_region { input:
+      sumstats = [sumstats_qc.qc_sumstats, sumstats_qc.qc_sumstats],
+      population_names = ["POP1", "POP2"],
+      snp_column = "SNPID",
+      align_populations = true,
+      region = "1:1-3",
+      cpu_cores = 1,
+      memory_gb = 4
+  }
+
   output {
     File qc_sumstats = sumstats_qc.qc_sumstats
     File qc_log = sumstats_qc.qc_log
@@ -59,5 +70,6 @@ workflow gwaslab_example {
     Array[File] independent_sumstats = export_independent.formatted_sumstats
     Array[File] aligned_sumstats = export_aligned.formatted_sumstats
     File? shared_variants = export_aligned.shared_variants
+    Array[File] region_sumstats = export_region.formatted_sumstats
   }
 }

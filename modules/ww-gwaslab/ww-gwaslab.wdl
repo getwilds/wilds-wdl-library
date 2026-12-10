@@ -200,6 +200,7 @@ task export_sumstats {
     population_names: "Population names, in the same order as sumstats (used to name the output files)"
     snp_column: "GWASLab column to write as the SNP column: rsID or SNPID"
     align_populations: "If true, keep only variants shared by all populations, aligned and identically ordered (for MultiSuSiE)"
+    region: "Optional region as CHR:START-END (inclusive); if set, all populations are restricted to variants inside it before any alignment"
     cpu_cores: "Number of CPU cores allocated for the task"
     memory_gb: "Memory allocated for the task in GB"
     docker_image: "Docker image to use for this task"
@@ -210,6 +211,7 @@ task export_sumstats {
     Array[String] population_names
     String snp_column = "rsID"
     Boolean align_populations = false
+    String? region
     Int cpu_cores = 1
     Int memory_gb = 4
     String docker_image = "getwilds/gwaslab:4.2.1"
@@ -225,7 +227,8 @@ task export_sumstats {
       --sumstats ~{sep=" " sumstats} \
       --population-names ~{sep=" " population_names} \
       --snp-column "~{snp_column}" \
-      ~{true="--align-populations" false="" align_populations}
+      ~{true="--align-populations" false="" align_populations} \
+      ~{if defined(region) then "--region " + region else ""}
   >>>
 
   output {

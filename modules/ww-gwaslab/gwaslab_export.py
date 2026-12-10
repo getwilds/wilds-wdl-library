@@ -14,6 +14,9 @@ variants are assumed to be on the same strand in every population.
 Writes <population_name>.formatted.tsv for each population and
 formatted_sumstats_manifest.txt (one output path per line, in the input population order).
 With --align-populations, also writes shared_variants.tsv.
+
+With --region CHR:START-END, every population is first restricted to variants inside that region
+(for example to fine-map one locus at a time).
 """
 
 import argparse
@@ -36,13 +39,28 @@ def parse_args():
         action="store_true",
         help="Keep only variants shared by all populations, identically ordered and allele-aligned",
     )
+    parser.add_argument(
+        "--region",
+        default="",
+        help="Optional region as CHR:START-END (inclusive); keep only variants inside it in every population",
+    )
     return parser.parse_args()
 
 
-def load_population(path, snp_column, align_populations):
+def parse_region(region):
+    """Split CHR:START-END into a chromosome string and two integer positions."""
+    try:
+        chromosome, positions = region.split(":")
+        start, end = positions.split("-")
+        return chromosome.replace("chr", ""), int(start), int(end)
+    except ValueError:
+        sys.exit("ERROR: could not parse region '%s', expected CHR:START-END" % region)
+
+
+def load_population(path, snp_column, align_populations, region):
     """Read one GWASLab file and drop variants that cannot be used."""
     required_columns = [snp_column, "EA", "NEA", "BETA", "SE"]
-    if align_populations:
+    if align_populations or region != "":
         required_columns += ["CHR", "POS"]
 
     sumstats = pd.read_csv(path, sep="\t", dtype=str)
@@ -61,6 +79,13 @@ def load_population(path, snp_column, align_populations):
     sumstats["SE"] = sumstats["SE"].astype(float)
     if align_populations:
         sumstats = sumstats[sumstats["SE"] > 0].copy()
+
+    if region != "":
+        chromosome, start, end = parse_region(region)
+        position = pd.to_numeric(sumstats["POS"], errors="coerce")
+        in_region = (sumstats["CHR"] == chromosome) & (position >= start) & (position <= end)
+        sumstats = sumstats[in_region].copy()
+        print("%s: %d variants inside region %s" % (path, len(sumstats), region))
 
     return sumstats.reset_index(drop=True)
 
@@ -90,7 +115,7 @@ def main():
     if len(set(args.population_names)) != len(args.population_names):
         sys.exit("ERROR: population names must be unique")
 
-    populations = [load_population(path, args.snp_column, args.align_populations) for path in args.sumstats]
+    populations = [load_population(path, args.snp_column, args.align_populations, args.region) for path in args.sumstats]
     manifest_paths = []
 
     if not args.align_populations:
