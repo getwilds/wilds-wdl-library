@@ -2,7 +2,8 @@
 ## PLINK 2 is a comprehensive toolset for whole-genome association and population
 ## genetics analysis. This module provides tasks for converting VCF/BCF data to the
 ## PLINK 2 binary format, sample/variant quality control, summary statistics,
-## LD pruning, principal component analysis, association testing, and clumping.
+## LD pruning, principal component analysis, association testing, clumping, conversion of
+## clumps to loci, and LD matrices.
 
 version 1.0
 
@@ -576,6 +577,236 @@ task clump {
 
   output {
     File clumps = "~{output_prefix}.clumps"
+    File log = "~{output_prefix}.log"
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
+task clumps_to_loci {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Convert the index variants of a PLINK 2 clump report into genomic loci (a fixed window around each index variant, with overlapping windows merged), for example to fine-map each locus separately"
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-plink2/ww-plink2.wdl"
+    outputs: {
+        loci: "Loci as CHR:START-END strings (chromosome without a chr prefix, inclusive positions), sorted by position; empty if the clump report has no index variants",
+        loci_file: "The same loci, one per line"
+    }
+    topic: "genomics,population_genetics"
+    species: "human,eukaryote"
+    operation: "linkage_disequilibrium_analysis"
+    input_sample_required: "clumps:statistical_estimate_score:tabular"
+    input_sample_optional: "none"
+    input_reference_required: "none"
+    input_reference_optional: "none"
+    output_sample: "loci_file:genome_region:textual_format"
+    output_reference: "none"
+  }
+
+  parameter_meta {
+    clumps: "Clump report from the clump task (header with #CHROM and POS columns)"
+    window_kb: "Window radius in kilobases around each index variant; overlapping windows are merged into one locus"
+    docker_image: "Docker image to use for this task (needs awk and sort)"
+  }
+
+  input {
+    File clumps
+    Int window_kb = 250
+    String docker_image = "getwilds/plink:2.0.0-b.1.6"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    # Window around each index variant (start clipped at 1), sorted by chromosome then start,
+    # then overlapping windows on the same chromosome are merged
+    awk -v window=~{window_kb * 1000} '
+      NR == 1 {
+        for (i = 1; i <= NF; i++) {
+          if ($i == "#CHROM" || $i == "CHROM") chrom_col = i
+          if ($i == "POS") pos_col = i
+        }
+        if (chrom_col == 0 || pos_col == 0) {
+          print "ERROR: could not find #CHROM and POS columns in the clump report" > "/dev/stderr"
+          exit 1
+        }
+        next
+      }
+      {
+        chrom = $chrom_col
+        sub(/^chr/, "", chrom)
+        start = $pos_col - window
+        if (start < 1) start = 1
+        print chrom "\t" start "\t" $pos_col + window
+      }
+    ' "~{clumps}" \
+      | sort -k1,1 -k2,2n \
+      | awk -F'\t' '
+          {
+            if ($1 == chrom && $2 <= end) {
+              if ($3 > end) end = $3
+            } else {
+              if (chrom != "") print chrom ":" start "-" end
+              chrom = $1
+              start = $2
+              end = $3
+            }
+          }
+          END { if (chrom != "") print chrom ":" start "-" end }
+        ' > loci.txt
+
+    echo "Loci found: $(wc -l < loci.txt)"
+    cat loci.txt
+  >>>
+
+  output {
+    Array[String] loci = read_lines("loci.txt")
+    File loci_file = "loci.txt"
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: 1
+    memory: "2 GB"
+  }
+}
+
+task ld_matrix {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Compute a square LD correlation matrix (signed r) for a list of variants from a PLINK 2 reference panel, with correlations coded relative to the given effect alleles and rows in the order of the variant list. Fails if any variant is missing from the panel or if an effect allele is neither REF nor ALT. Variants with no variation in the panel have an undefined correlation, which fails the task unless zero_monomorphic is true"
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-plink2/ww-plink2.wdl"
+    outputs: {
+        ld_matrix: "Tab-delimited square matrix of signed correlations with no header, rows and columns in the order of variants_file",
+        variant_ids: "Variant IDs in matrix row and column order",
+        log: "PLINK 2 log file"
+    }
+    topic: "genomics,population_genetics"
+    species: "human,eukaryote"
+    operation: "linkage_disequilibrium_analysis"
+    input_sample_required: "pgen:sequence_variations:binary_format,pvar:sequence_variations:tabular,psam:sample_annotation:tabular,variants_file:sequence_variations:tabular"
+    input_sample_optional: "none"
+    input_reference_required: "none"
+    input_reference_optional: "none"
+    output_sample: "ld_matrix:statistical_estimate_score:tabular,variant_ids:sequence_variations:textual_format"
+    output_reference: "none"
+  }
+
+  parameter_meta {
+    pgen: "PLINK 2 binary genotype file of the reference panel"
+    pvar: "PLINK 2 variant information file of the reference panel; variant IDs must match those in variants_file"
+    psam: "PLINK 2 sample information file of the reference panel"
+    variants_file: "Tab-delimited file with a header row and the columns variant ID, CHR, POS, effect allele, other allele (such as the shared_variants output of ww-gwaslab export_sumstats); the ID and effect allele columns are used, and the row order sets the matrix order"
+    output_prefix: "Prefix for output files"
+    zero_monomorphic: "If true, set the undefined correlations of variants with no variation in the panel to 0 (1 on the diagonal) and report how many there were; if false, fail when any exist"
+    cpu_cores: "Number of CPU cores allocated for the task"
+    memory_gb: "Memory allocated for the task in GB"
+    docker_image: "Docker image to use for this task"
+  }
+
+  input {
+    File pgen
+    File pvar
+    File psam
+    File variants_file
+    String output_prefix
+    Boolean zero_monomorphic = false
+    Int cpu_cores = 2
+    Int memory_gb = 8
+    String docker_image = "getwilds/plink:2.0.0-b.1.6"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    mkdir -p input
+    ln -s "~{pgen}" input/data.pgen
+    ln -s "~{pvar}" input/data.pvar
+    ln -s "~{psam}" input/data.psam
+
+    # Variant IDs in the requested order, and the effect allele of each
+    awk -F'\t' 'NR > 1 { print $1 }' "~{variants_file}" > requested_ids.txt
+    awk -F'\t' 'NR > 1 { print $1 "\t" $4 }' "~{variants_file}" > effect_alleles.txt
+
+    # Every variant must be in the panel with the effect allele as its REF or ALT. This is checked
+    # first because --ref-allele force would otherwise overwrite REF with an unrelated allele
+    awk -F'\t' '
+      FNR == NR { effect[$1] = $2; next }
+      /^#/ { next }
+      ($3 in effect) {
+        found[$3] = 1
+        if (effect[$3] != $4 && effect[$3] != $5) {
+          if (++n_bad <= 5) print "ERROR: effect allele " effect[$3] " of " $3 " is neither REF (" $4 ") nor ALT (" $5 ")" > "/dev/stderr"
+        }
+      }
+      END {
+        for (id in effect) if (!(id in found)) { if (++n_missing <= 5) print "ERROR: variant " id " is not in the reference panel" > "/dev/stderr" }
+        if (n_bad > 0 || n_missing > 0) {
+          print "ERROR: " n_bad+0 " variants with a mismatched effect allele and " n_missing+0 " variants missing from the panel (first 5 of each shown)" > "/dev/stderr"
+          exit 1
+        }
+      }
+    ' effect_alleles.txt input/data.pvar
+
+    # PLINK 2 cannot change REF alleles in the same run as --r-unphased, so first write the requested
+    # variants with REF set to the effect allele, then compute r relative to REF ('ref-based')
+    plink2 \
+      --pfile input/data \
+      --extract requested_ids.txt \
+      --ref-allele force effect_alleles.txt 2 1 \
+      --make-pgen \
+      --threads ~{cpu_cores} \
+      --memory ~{memory_gb * 1000} \
+      --out ld_input
+
+    plink2 \
+      --pfile ld_input \
+      --r-unphased square ref-based \
+      --threads ~{cpu_cores} \
+      --memory ~{memory_gb * 1000} \
+      --out "~{output_prefix}"
+
+    # PLINK 2 writes the matrix in panel order, which must match the requested order
+    if ! cmp -s requested_ids.txt "~{output_prefix}.unphased.vcor1.vars"; then
+      echo "ERROR: the panel order of the variants differs from the order of variants_file" >&2
+      exit 1
+    fi
+
+    # Variants with no variation in the panel have an undefined correlation (nan) in their row and column
+    if grep -qi "nan" "~{output_prefix}.unphased.vcor1"; then
+      if [ "~{zero_monomorphic}" = "true" ]; then
+        awk -F'\t' 'BEGIN { OFS = "\t" }
+          {
+            for (col = 1; col <= NF; col++) {
+              if (tolower($col) == "nan") {
+                if (col == NR) n_monomorphic++
+                $col = (col == NR) ? 1 : 0
+              }
+            }
+            print
+          }
+          END { print n_monomorphic + 0 " variants with no variation in the panel set to zero correlation with all others" > "/dev/stderr" }
+        ' "~{output_prefix}.unphased.vcor1" > filled_matrix.tsv
+        mv filled_matrix.tsv "~{output_prefix}.unphased.vcor1"
+      else
+        echo "ERROR: the LD matrix contains missing values, from variants with no variation in the panel (set zero_monomorphic to true to give them zero correlation)" >&2
+        exit 1
+      fi
+    fi
+
+    mv "~{output_prefix}.unphased.vcor1" "~{output_prefix}.ld.tsv"
+    mv "~{output_prefix}.unphased.vcor1.vars" "~{output_prefix}.variant_ids.txt"
+  >>>
+
+  output {
+    File ld_matrix = "~{output_prefix}.ld.tsv"
+    File variant_ids = "~{output_prefix}.variant_ids.txt"
     File log = "~{output_prefix}.log"
   }
 

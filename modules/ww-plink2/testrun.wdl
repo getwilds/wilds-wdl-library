@@ -45,6 +45,57 @@ task generate_phenotype {
   }
 }
 
+# The ld_matrix task takes a variant list (ID, CHR, POS, effect allele, other allele). Build one from the
+# first variants of a pvar file, using REF as the effect allele for every second variant so that the
+# effect-allele handling is exercised.
+task generate_variant_list {
+  meta {
+    author: "WILDS Team"
+    email: "wilds@fredhutch.org"
+    description: "Generate a variant list for the ld_matrix task from a pvar file (testing only)"
+    outputs: {
+        variants_file: "Tab-delimited variant list with a header row"
+    }
+  }
+
+  parameter_meta {
+    pvar: "PLINK 2 variant information file"
+    n_variants: "Number of variants to include"
+    docker_image: "Docker image to use for this task"
+  }
+
+  input {
+    File pvar
+    Int n_variants = 200
+    String docker_image = "getwilds/plink:2.0.0-b.1.6"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    printf 'ID\tCHR\tPOS\tEA\tNEA\n' > variants.tsv
+    awk -F'\t' -v limit=~{n_variants} '
+      /^#/ { next }
+      {
+        n++
+        if (n > limit) exit
+        if (n % 2 == 0) print $3 "\t" $1 "\t" $2 "\t" $4 "\t" $5
+        else print $3 "\t" $1 "\t" $2 "\t" $5 "\t" $4
+      }
+    ' "~{pvar}" >> variants.tsv
+  >>>
+
+  output {
+    File variants_file = "variants.tsv"
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: 1
+    memory: "2 GB"
+  }
+}
+
 #### TEST WORKFLOW DEFINITION ####
 # Exercises every task in the module on a small 1000 Genomes region
 
@@ -129,9 +180,31 @@ workflow plink2_example {
       p2 = "0.05"
   }
 
+  # Turn the clump report into loci (empty for the random phenotype, which is expected)
+  call ww_plink2.clumps_to_loci { input:
+      clumps = clump.clumps,
+      window_kb = 250
+  }
+
+  # LD matrix for a list of variants, with correlations coded to the listed effect alleles
+  call generate_variant_list { input:
+      pvar = qc_filter.out_pvar
+  }
+
+  call ww_plink2.ld_matrix { input:
+      pgen = qc_filter.out_pgen,
+      pvar = qc_filter.out_pvar,
+      psam = qc_filter.out_psam,
+      variants_file = generate_variant_list.variants_file,
+      output_prefix = "panel.qc"
+  }
+
   output {
     Array[File] glm_results = glm.results
     File clumps = clump.clumps
+    Array[String] loci = clumps_to_loci.loci
+    File ld_matrix_file = ld_matrix.ld_matrix
+    File ld_variant_ids = ld_matrix.variant_ids
     File pgen = vcf_to_pgen.pgen
     File pvar = vcf_to_pgen.pvar
     File psam = vcf_to_pgen.psam

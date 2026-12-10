@@ -7,7 +7,7 @@ A WILDS WDL module for [PLINK 2](https://www.cog-genomics.org/plink/2.0/), a com
 
 ## Overview
 
-This module wraps common PLINK 2 steps used in GWAS and population structure workflows: converting VCF/BCF files to the PLINK 2 binary format, quality control filtering, summary statistics, LD pruning, principal component analysis, association testing (`--glm`), and clumping of association results (`--clump`).
+This module wraps common PLINK 2 steps used in GWAS and population structure workflows: converting VCF/BCF files to the PLINK 2 binary format, quality control filtering, summary statistics, LD pruning, principal component analysis, association testing (`--glm`), clumping of association results (`--clump`), converting clumps into loci, and computing LD matrices.
 
 ## Module Structure
 
@@ -134,6 +134,39 @@ Group association results into LD-based clumps around index variants (`--clump`)
 - `clumps` (File): Clump report, one row per index variant (empty if none pass `p1`)
 - `log` (File): PLINK 2 log file
 
+### `clumps_to_loci`
+
+Turn the index variants of a clump report into genomic loci: a fixed window around each index variant, with overlapping windows on the same chromosome merged. Use it to fine-map each locus separately.
+
+**Inputs:**
+- `clumps` (File): Clump report from `clump` (needs `#CHROM` and `POS` columns)
+- `window_kb` (Int, default=250): Window radius in kilobases around each index variant
+- `docker_image` (String, default=`getwilds/plink:2.0.0-b.1.6`): Needs awk and sort
+
+**Outputs:**
+- `loci` (Array[String]): Loci as `CHR:START-END` (chromosome without a `chr` prefix, inclusive positions), sorted by position; empty if the report has no index variants
+- `loci_file` (File): The same loci, one per line
+
+### `ld_matrix`
+
+Compute a square signed-correlation LD matrix for a list of variants from a reference panel, with correlations coded relative to the effect alleles you give and rows in the order you give. This is the LD input that fine-mapping tools such as MultiSuSiE need, because their LD rows must line up with the summary statistics.
+
+PLINK 2 reports the sign of `r` relative to the major alleles unless told otherwise, and it cannot change reference alleles in the same run as `--r-unphased`. The task therefore runs in two steps: it first writes the requested variants with REF set to the effect allele, then computes `r` with `ref-based`. This was checked against a direct correlation of effect-allele dosages (agreement to within 5e-7, including variants whose alleles were flipped).
+
+**Inputs:**
+- `pgen`, `pvar`, `psam` (File): PLINK 2 reference panel; variant IDs must match `variants_file`
+- `variants_file` (File): Tab-delimited file with a header row and the columns variant ID, CHR, POS, effect allele, other allele (for example the `shared_variants` output of `ww-gwaslab` `export_sumstats`). The row order sets the matrix order
+- `output_prefix` (String): Prefix for output files
+- `zero_monomorphic` (Boolean, default=false): Set the undefined correlations of variants with no variation in the panel to 0 (1 on the diagonal), and report how many; if false, the task fails when any exist
+- `cpu_cores` (Int, default=2), `memory_gb` (Int, default=8), `docker_image` (String, default=`getwilds/plink:2.0.0-b.1.6`)
+
+**Outputs:**
+- `ld_matrix` (File): Tab-delimited square matrix with no header
+- `variant_ids` (File): Variant IDs in matrix row and column order
+- `log` (File): PLINK 2 log file
+
+The task fails with a message if a variant is missing from the panel, if an effect allele is neither REF nor ALT in the panel, or if the panel order differs from the order of `variants_file`.
+
 ## Usage as a Module
 
 ### Importing into Your Workflow
@@ -208,6 +241,7 @@ The test workflow automatically:
 2. Converts it to PLINK 2 format and applies QC filters
 3. Computes summary statistics, LD prunes, and runs a 5-PC PCA
 4. Generates a synthetic random phenotype (the test panel has none), runs `glm` using PC1 and PC2 as covariates, and clumps the results. Because the phenotype is noise, the clump report is expected to be empty or nearly so; this checks the wiring, not biology
+5. Converts the clumps to loci with `clumps_to_loci`, and computes an LD matrix for the first 200 variants with `ld_matrix`, using the reference allele as the effect allele for every second variant
 
 ## Docker Container
 
