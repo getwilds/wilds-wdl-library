@@ -509,8 +509,8 @@ task clump {
     psam: "PLINK 2 sample information file"
     assoc_results: "One or more association result files, e.g. the results output of the glm task"
     output_prefix: "Prefix for output files"
-    p1: "Index variant p-value ceiling"
-    p2: "Secondary p-value threshold for variants that may join a clump"
+    p1: "Index variant p-value ceiling, as text (e.g. 5e-8); a String because WDL writes small Float values such as 5e-8 as 0.000000"
+    p2: "Secondary p-value threshold for variants that may join a clump, as text (e.g. 0.01)"
     r2: "LD r^2 threshold for joining a clump"
     kb: "Clump radius in kilobases"
     id_field: "Name of the variant ID column in the association files"
@@ -529,8 +529,8 @@ task clump {
     File psam
     Array[File] assoc_results
     String output_prefix
-    Float p1 = 0.0001
-    Float p2 = 0.01
+    String p1 = "0.0001"
+    String p2 = "0.01"
     Float r2 = 0.5
     Int kb = 250
     String id_field = "ID"

@@ -125,8 +125,8 @@ workflow plink2_example {
       psam = qc_filter.out_psam,
       assoc_results = glm.results,
       output_prefix = "panel.qc",
-      p1 = 0.01,
-      p2 = 0.05
+      p1 = "0.01",
+      p2 = "0.05"
   }
 
   output {
