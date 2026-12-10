@@ -2451,6 +2451,55 @@ task download_gwaslab_test_data {
   }
 }
 
+task convert_sumstats_to_gwaslab {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Converts simple summary statistics tables (SNP, A1, A2, BETA, and SE or P) into the GWASLab-style table expected by ww-gwaslab and ww-gwas-meta (SNPID, rsID, CHR, POS, EA, NEA, BETA, SE, P). Chromosome and position come from a PLINK bim file if provided, otherwise synthetic positions are assigned in file order. The conversion script (convert_sumstats_to_gwaslab.py) lives in modules/ww-testdata/ and is downloaded by the task at runtime."
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        gwaslab_sumstats: "Per-input tab-delimited summary statistics with columns SNPID, rsID, CHR, POS, EA, NEA, BETA, SE, P, in the same order as the inputs"
+    }
+  }
+
+  parameter_meta {
+    sumstats: "Summary statistics files with columns SNP, A1, A2, BETA, and at least one of SE or P"
+    bim_file: "Optional PLINK bim file giving CHR and POS by SNP ID; variants not in the bim file are dropped. If unset, CHR is 1 and POS is 1000 times the row number, so rows keep their input order after sorting by position"
+    cpu_cores: "Number of CPU cores allocated for the task"
+    memory_gb: "Memory allocated for the task in GB"
+    docker_image: "Docker image to use for this task (needs curl, pandas, and scipy)"
+  }
+
+  input {
+    Array[File] sumstats
+    File? bim_file
+    Int cpu_cores = 1
+    Int memory_gb = 2
+    String docker_image = "getwilds/gwaslab:4.2.1"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -so convert_sumstats_to_gwaslab.py \
+      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/add-gwas-meta-pipeline/modules/ww-testdata/convert_sumstats_to_gwaslab.py"
+
+    python convert_sumstats_to_gwaslab.py \
+      ~{if defined(bim_file) then "--bim " + bim_file else ""} \
+      --sumstats ~{sep=" " sumstats}
+  >>>
+
+  output {
+    Array[File] gwaslab_sumstats = read_lines("gwaslab_input_manifest.txt")
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
 task generate_metal_gwas_data {
   meta {
     author: "Taylor Firman"

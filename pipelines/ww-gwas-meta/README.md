@@ -230,13 +230,12 @@ miniwdl run testrun.wdl
 sprocket run testrun.wdl
 ```
 
-The test workflow automatically:
-1. Downloads a small example GWAS summary statistics file with `ww-testdata` and reuses it as two populations
-2. Runs per-population QC and Manhattan/QQ plots
-3. Aligns the populations and writes the shared variant list
-4. Runs a METAL meta-analysis across the two populations
+The test workflow makes two calls to the pipeline, so that every leg is exercised:
 
-The PRS-CSx and MultiSuSiE steps are not exercised by the test workflow because they need an LD reference and LD matrices that do not share a dataset with the example summary statistics. Those tools are tested by the `ww-prscsx` and `ww-multisusie` module test runs.
+1. **PRS-CSx example data** (chromosome 22, EUR and EAS): downloads the PRS-CSx example summary statistics, bim file, and 1000 Genomes LD reference with `ww-testdata`, converts the statistics to GWASLab format (`convert_sumstats_to_gwaslab`), then runs QC, plots, alignment, METAL, and PRS-CSx.
+2. **Synthetic multi-ancestry data** (3 populations, 50 variants, two planted causal variants): generates summary statistics and LD matrices with `ww-testdata`, converts them to GWASLab format, then runs QC, plots, alignment, METAL, and MultiSuSiE. The synthetic variants have ascending positions in the same order as the LD matrices, so the aligned variants match the LD rows without a second pass.
+
+Note that the PRS-CSx data download streams two reference tarballs of about 4.5 GB each, so expect roughly 9 GB of download traffic and a long first run.
 
 ## Citation
 

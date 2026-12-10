@@ -21,7 +21,7 @@ Rather than maintaining large static test datasets, `ww-testdata` enables:
 
 This module is part of the [WILDS WDL Library](https://github.com/getwilds/wilds-wdl-library) and contains:
 
-- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `generate_metal_gwas_data`, `download_jcast_test_data`, `download_prscsx_data`, `download_pao1_ref`, `generate_multisusie_data`, `download_gwaslab_test_data`
+- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `generate_metal_gwas_data`, `download_jcast_test_data`, `download_prscsx_data`, `download_pao1_ref`, `generate_multisusie_data`, `download_gwaslab_test_data`, `convert_sumstats_to_gwaslab`
 - **Test workflow**: `testrun.wdl` (demonstration workflow that executes all tasks)
 
 ## Usage
@@ -922,6 +922,33 @@ call gwaslab_tasks.sumstats_qc {
     sumstats = download_gwaslab_test_data.sumstats,
     sample_name = "demo",
     genome_build = "19"
+}
+```
+
+### convert_sumstats_to_gwaslab
+
+Converts simple summary statistics tables into the GWASLab-style table used by `ww-gwaslab` and `ww-gwas-meta`, so that tool-specific example data (PRS-CSx, MultiSuSiE) can be used as input to the pipeline.
+
+**Use Case**: The PRS-CSx and MultiSuSiE example data are `SNP`, `A1`, `A2`, `BETA`, plus `SE` or `P` tables with no chromosome or position. This task adds `CHR` and `POS` (from a PLINK bim file, or synthetic ascending positions if none is given), derives `SE` from `BETA` and `P` or `P` from `BETA` and `SE` when one is missing, and writes `SNPID`, `rsID`, `CHR`, `POS`, `EA`, `NEA`, `BETA`, `SE`, `P`. When deriving `SE`, rows with a `BETA` of exactly 0 are dropped because `SE` cannot be recovered. The conversion script (`convert_sumstats_to_gwaslab.py`) lives in `modules/ww-testdata/` and is downloaded by the task at runtime.
+
+**Inputs**:
+- `sumstats` (Array[File]): Summary statistics files with columns `SNP`, `A1`, `A2`, `BETA`, and at least one of `SE` or `P`
+- `bim_file` (File?): Optional PLINK bim file giving `CHR` and `POS` by SNP ID; variants not in the bim file are dropped
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 2)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/gwaslab:4.2.1`, needs curl, pandas, and scipy)
+
+**Outputs**:
+- `gwaslab_sumstats` (Array[File]): One converted file per input, in the same order
+
+**Example Usage**:
+```wdl
+call testdata.download_prscsx_data { }
+
+call testdata.convert_sumstats_to_gwaslab {
+  input:
+    sumstats = [download_prscsx_data.eur_sumstats, download_prscsx_data.eas_sumstats],
+    bim_file = download_prscsx_data.bim_file
 }
 ```
 

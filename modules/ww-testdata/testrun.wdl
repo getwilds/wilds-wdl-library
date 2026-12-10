@@ -110,6 +110,11 @@ workflow testdata_example {
   
   call ww_testdata.generate_multisusie_data { }
 
+  call ww_testdata.convert_sumstats_to_gwaslab { input:
+      sumstats = [download_prscsx_data.eur_sumstats, download_prscsx_data.eas_sumstats],
+      bim_file = download_prscsx_data.bim_file
+  }
+
   call validate_outputs { input:
     ref_fasta = download_ref_data.fasta,
     ref_fasta_index = download_ref_data.fasta_index,
@@ -294,6 +299,7 @@ workflow testdata_example {
     Array[String] multisusie_population_names = generate_multisusie_data.population_names
     Array[File] multisusie_sumstats = generate_multisusie_data.sumstats
     Array[File] multisusie_ld_matrices = generate_multisusie_data.ld_matrices
+    Array[File] gwaslab_converted_sumstats = convert_sumstats_to_gwaslab.gwaslab_sumstats
     # Validation report summarizing all outputs
     File validation_report = validate_outputs.report
   }
