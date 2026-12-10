@@ -647,6 +647,22 @@ tools:
       branches:
         - main
 
+  - name: ww-plink2
+    subclass: WDL
+    primaryDescriptorPath: /modules/ww-plink2/ww-plink2.wdl
+    readMePath: /modules/ww-plink2/README.md
+    authors:
+      - name: Taylor Firman
+        email: tfirman@fredhutch.org
+        role: Research Informatics Data Scientist
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0009-0002-2052-1084
+    topic: WDL module for whole-genome association, clumping, and population genetics analysis using PLINK 2
+    enableAutoDois: true
+    filters:
+      branches:
+        - main
+
   - name: ww-rmats-turbo
     subclass: WDL
     primaryDescriptorPath: /modules/ww-rmats-turbo/ww-rmats-turbo.wdl
