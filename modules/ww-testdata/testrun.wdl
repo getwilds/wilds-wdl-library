@@ -101,6 +101,8 @@ workflow testdata_example {
 
   call ww_testdata.download_10x_h5_data { }
 
+  call ww_testdata.generate_multisusie_data { }
+
   call validate_outputs { input:
     ref_fasta = download_ref_data.fasta,
     ref_fasta_index = download_ref_data.fasta_index,
@@ -168,7 +170,9 @@ workflow testdata_example {
     merged_demo_fasta = merge_fastas_with_prefix.merged_fasta,
     merged_demo_fasta_index = merge_fastas_with_prefix.merged_fasta_index,
     rrna_fasta = download_rrna_reference.fasta,
-    h5_matrix = download_10x_h5_data.h5_matrix
+    h5_matrix = download_10x_h5_data.h5_matrix,
+    multisusie_sumstats = generate_multisusie_data.sumstats,
+    multisusie_ld_matrices = generate_multisusie_data.ld_matrices
   }
 
   output {
@@ -260,6 +264,10 @@ workflow testdata_example {
     File rrna_fasta = download_rrna_reference.fasta
     # Output from 10X H5 data download
     File tenx_h5_matrix = download_10x_h5_data.h5_matrix
+    # Outputs from MultiSuSiE synthetic data generation
+    Array[String] multisusie_population_names = generate_multisusie_data.population_names
+    Array[File] multisusie_sumstats = generate_multisusie_data.sumstats
+    Array[File] multisusie_ld_matrices = generate_multisusie_data.ld_matrices
     # Validation report summarizing all outputs
     File validation_report = validate_outputs.report
   }
@@ -341,6 +349,8 @@ task validate_outputs {
     merged_demo_fasta_index: "Index for the merged FASTA to validate"
     rrna_fasta: "Human 45S rRNA precursor FASTA from download_rrna_reference to validate"
     h5_matrix: "10X filtered feature-barcode matrix H5 file from download_10x_h5_data to validate"
+    multisusie_sumstats: "Array of per-population summary statistics files from generate_multisusie_data to validate"
+    multisusie_ld_matrices: "Array of per-population LD matrix files from generate_multisusie_data to validate"
     cpu_cores: "Number of CPU cores to use for validation"
     memory_gb: "Memory allocation in GB for the task"
   }
@@ -413,6 +423,8 @@ task validate_outputs {
     File merged_demo_fasta_index
     File rrna_fasta
     File h5_matrix
+    Array[File] multisusie_sumstats
+    Array[File] multisusie_ld_matrices
     Int cpu_cores = 1
     Int memory_gb = 2
   }
@@ -513,6 +525,14 @@ task validate_outputs {
     validate_file "~{merged_demo_fasta_index}" "Merged demo FASTA index" || validation_passed=false
     validate_file "~{rrna_fasta}" "Human 45S rRNA precursor FASTA" || validation_passed=false
     validate_file "~{h5_matrix}" "10X H5 matrix" || validation_passed=false
+
+    # Validate MultiSuSiE synthetic data files
+    for sumstats_file in ~{sep=' ' multisusie_sumstats}; do
+      validate_file "$sumstats_file" "MultiSuSiE summary statistics file" || validation_passed=false
+    done
+    for ld_file in ~{sep=' ' multisusie_ld_matrices}; do
+      validate_file "$ld_file" "MultiSuSiE LD matrix file" || validation_passed=false
+    done
 
     # Additional check: Verify no N bases in clean amplicon
     echo "" >> validation_report.txt
