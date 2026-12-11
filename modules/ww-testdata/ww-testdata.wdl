@@ -2257,3 +2257,76 @@ task generate_test_geodata {
     memory: "~{memory_gb} GB"
   }
 }
+
+task generate_metal_gwas_data {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Generate small synthetic GWAS summary statistics files (one per study) for testing the ww-metal module"
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+      gwas_files: "Array of tab-delimited summary statistics files (columns: MarkerName, Allele1, Allele2, Freq1, Beta, SE, P, N), one per synthetic study"
+    }
+  }
+
+  parameter_meta {
+    num_studies: "Number of synthetic studies (files) to generate"
+    num_markers: "Number of markers per study"
+    cpu_cores: "Number of CPU cores to use"
+    memory_gb: "Memory allocation in GB"
+    docker_image: "Docker image to use for this task"
+  }
+
+  input {
+    Int num_studies = 3
+    Int num_markers = 500
+    Int cpu_cores = 1
+    Int memory_gb = 2
+    String docker_image = "getwilds/samtools:1.11"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    # Every study shares the same markers; every 25th marker carries a true effect
+    # of 0.3 and all others are null. Noise is seeded per study so output is reproducible.
+    for study in $(seq 1 ~{num_studies}); do
+      awk -v study="$study" -v n="~{num_markers}" '
+        function abs(x) { return x < 0 ? -x : x }
+        function normal() {
+          return sqrt(-2 * log(1 - rand())) * cos(6.283185307 * rand())
+        }
+        # Two-sided normal p-value, Abramowitz and Stegun 7.1.26 approximation of erfc
+        function pval(z,    x, t, poly) {
+          x = abs(z) / sqrt(2)
+          t = 1 / (1 + 0.3275911 * x)
+          poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))))
+          return poly * exp(-x * x)
+        }
+        BEGIN {
+          srand(study)
+          OFS = "\t"
+          print "MarkerName", "Allele1", "Allele2", "Freq1", "Beta", "SE", "P", "N"
+          samples = 2000 + 500 * study
+          for (i = 1; i <= n; i++) {
+            true_beta = (i % 25 == 0) ? 0.3 : 0
+            freq = 0.1 + 0.8 * rand()
+            se = 1 / sqrt(samples * 2 * freq * (1 - freq))
+            beta = true_beta + se * normal()
+            printf "chr1:%d\tA\tG\t%.4f\t%.5f\t%.5f\t%.4g\t%d\n", i * 1000, freq, beta, se, pval(beta / se), samples
+          }
+        }
+      ' > "study_${study}.txt"
+    done
+  >>>
+
+  output {
+    Array[File] gwas_files = glob("study_*.txt")
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
