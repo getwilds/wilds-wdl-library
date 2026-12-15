@@ -27,7 +27,7 @@ This module is part of the [WILDS WDL Library](https://github.com/getwilds/wilds
 ## Tasks
 
 ### `fastqdump`
-Downloads FASTQ files from SRA accessions with automatic read structure detection. Handles paired-end data including datasets with index fastqs (e.g., 10x Chromium with barcode, index, and cDNA reads) by including technical reads and then classifying them by length so that R1 and R2 outputs always contain the biological reads (see [Output File Classification](#output-file-classification) below). Supports controlled-access dbGaP data via optional NGC repository key file.
+Downloads FASTQ files from SRA accessions with automatic read structure detection. Handles paired-end data including datasets with index fastqs (e.g., 10x Chromium with barcode, index, and cDNA reads) by including technical reads when a spot has 3 or more reads and then classifying the output files by length so that R1 and R2 outputs always contain the biological reads (see [Output File Classification](#output-file-classification) below). Paired-end output is guaranteed to be synchronized: R1 and R2 always contain the same number of reads, and the task fails if they do not. Reads whose mate is missing are dropped with a logged warning. Supports controlled-access dbGaP data via optional NGC repository key file.
 
 **Inputs:**
 - `sra_id` (String): SRA accession ID
@@ -169,11 +169,17 @@ The module supports flexible resource configuration:
 
 ## Output File Classification
 
-`fasterq-dump --split-files --include-technical` can produce 2–4 output files per SRA accession depending on what the submitter uploaded. The file ordering is not consistent across submissions: a 10x Chromium dataset, for example, may land as `{R1=28bp, R2=98bp, I1=8bp}` in any file-index order. To return biological reads reliably, `fastqdump` inspects each output file and assigns roles by read length:
+`fastqdump` picks the `fasterq-dump` mode from the number of reads per spot, because `fasterq-dump` cannot combine `--split-3` with `--include-technical` (it silently falls back to `--split-files`):
+
+- **3 or more reads per spot** (e.g., 10x Chromium with barcode, cDNA, and index reads): `--split-files --include-technical`. Every spot carries every read, so the output files stay synchronized.
+- **Exactly 2 reads per spot** (plain paired-end): `--split-3`. Some runs mix paired and unpaired spots (e.g., SRR1039513). With `--split-files` these produce `_1` and `_2` files with different read counts, so `--split-3` is used instead and spots lacking a mate are written to a separate file. That file is dropped and its read count is logged as a warning.
+
+The output can contain 2 to 4 files per SRA accession depending on what the submitter uploaded. The file ordering is not consistent across submissions: a 10x Chromium dataset, for example, may land as `{R1=28bp, R2=98bp, I1=8bp}` in any file-index order. To return biological reads reliably, `fastqdump` inspects each output file and assigns roles by read length:
 
 - Any file whose median read length is `<= 15bp` is treated as a technical/index read and dropped.
 - Of the remaining biological-read files, the one with the longest median is `R2` and the next is `R1`.
 - Files of equal median length break ties by original file index, preserving the conventional `R1=_1, R2=_2` mapping for plain paired-end submissions.
+- Before compression, R1 and R2 are checked for equal read counts, and the task fails if they differ.
 - If only one biological-read file survives, the task treats the sample as single-end (overriding `is_paired_end` to `false`) and writes an empty `R2`.
 
 The classification table is echoed to stdout for every run, so the file→role mapping is auditable from task logs.
