@@ -87,6 +87,15 @@ task validate_outputs {
         r2_size=$(stat -c%s "$r2_file")
         if [[ "$paired" == "true" && "$r2_size" -gt 0 ]]; then
           echo "R2 file: $r2_file (${r2_size} bytes)" >> validation_report.txt
+          # Mates must be synchronized: equal read counts in R1 and R2
+          r1_reads=$(zcat "$r1_file" | awk 'END {print NR/4}')
+          r2_reads=$(zcat "$r2_file" | awk 'END {print NR/4}')
+          if [[ "$r1_reads" == "$r2_reads" ]]; then
+            echo "Read counts: R1=$r1_reads R2=$r2_reads (synchronized)" >> validation_report.txt
+          else
+            echo "Read counts: R1=$r1_reads R2=$r2_reads - UNSYNCHRONIZED MATES" >> validation_report.txt
+            validation_passed=false
+          fi
         elif [[ "$paired" == "false" && "$r2_size" -eq 0 ]]; then
           echo "R2 file: $r2_file (empty placeholder)" >> validation_report.txt
         else
