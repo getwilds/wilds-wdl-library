@@ -14,6 +14,7 @@ task fastqdump {
     outputs: {
         r1_end: "R1 fastq file downloaded for the sample in question",
         r2_end: "R2 fastq file downloaded for the sample in question (empty file for single-end reads)",
+        unpaired_end: "Optional FASTQ of reads that lack a mate (only produced for paired-end runs that mix paired and unpaired spots, e.g. SRR1039513; not set otherwise)",
         is_paired_end: "boolean indicating whether the sample used paired-end sequencing"
     }
     topic: "any"
@@ -125,12 +126,16 @@ task fastqdump {
           --temp ./fasterq_tmp \
           --split-3 \
           ~{if defined(ngc_file) then "--ngc " + ngc_file else ""}
-        # Drop reads without a mate so downstream tools only see
-        # properly paired reads.
+        # Reads without a mate stay in ${sra_id}.fastq and are returned
+        # as the optional unpaired_end output, so R1/R2 stay synchronized
+        # without discarding any data. The name has no underscore, so the
+        # classification loop below (which globs ${sra_id}_*.fastq) never
+        # picks it up.
         if [ -s "~{sra_id}.fastq" ]; then
-          echo "WARNING: dropping $(awk 'END {print NR/4}' "~{sra_id}.fastq") unpaired reads from ~{sra_id}.fastq" >&2
+          echo "NOTE: $(awk 'END {print NR/4}' "~{sra_id}.fastq") reads lack a mate and are returned as unpaired_end" >&2
+        else
+          rm -f "~{sra_id}.fastq"
         fi
-        rm -f "~{sra_id}.fastq"
       fi
     else
       echo false > paired_file
@@ -242,7 +247,7 @@ task fastqdump {
     MAX_READS="~{select_first([max_reads, 0])}"
     if [ "$MAX_READS" -gt 0 ]; then
       max_lines=$((MAX_READS * 4))
-      for f in "~{sra_id}_1.fastq" "~{sra_id}_2.fastq"; do
+      for f in "~{sra_id}_1.fastq" "~{sra_id}_2.fastq" "~{sra_id}.fastq"; do
         if [ -s "$f" ]; then
           head -n $max_lines "$f" > "${f}.tmp" && mv "${f}.tmp" "$f"
         fi
@@ -250,11 +255,15 @@ task fastqdump {
     fi
     # Gzip the output files (fasterq-dump does not support --gzip natively)
     gzip "~{sra_id}_1.fastq" "~{sra_id}_2.fastq"
+    if [ -s "~{sra_id}.fastq" ]; then
+      gzip "~{sra_id}.fastq"
+    fi
   >>>
 
   output {
     File r1_end = "~{sra_id}_1.fastq.gz"
     File r2_end = "~{sra_id}_2.fastq.gz"
+    File? unpaired_end = "~{sra_id}.fastq.gz"
     Boolean is_paired_end = read_boolean("paired_file")
   }
 

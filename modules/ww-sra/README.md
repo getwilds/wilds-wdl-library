@@ -27,7 +27,7 @@ This module is part of the [WILDS WDL Library](https://github.com/getwilds/wilds
 ## Tasks
 
 ### `fastqdump`
-Downloads FASTQ files from SRA accessions with automatic read structure detection. Handles paired-end data including datasets with index fastqs (e.g., 10x Chromium with barcode, index, and cDNA reads) by including technical reads when a spot has 3 or more reads and then classifying the output files by length so that R1 and R2 outputs always contain the biological reads (see [Output File Classification](#output-file-classification) below). Paired-end output is guaranteed to be synchronized: R1 and R2 always contain the same number of reads, and the task fails if they do not. Reads whose mate is missing are dropped with a logged warning. Supports controlled-access dbGaP data via optional NGC repository key file.
+Downloads FASTQ files from SRA accessions with automatic read structure detection. Handles paired-end data including datasets with index fastqs (e.g., 10x Chromium with barcode, index, and cDNA reads) by including technical reads when a spot has 3 or more reads and then classifying the output files by length so that R1 and R2 outputs always contain the biological reads (see [Output File Classification](#output-file-classification) below). Paired-end output is guaranteed to be synchronized: R1 and R2 always contain the same number of reads, and the task fails if they do not. Reads whose mate is missing are returned separately in the optional `unpaired_end` output. Supports controlled-access dbGaP data via optional NGC repository key file.
 
 **Inputs:**
 - `sra_id` (String): SRA accession ID
@@ -40,6 +40,7 @@ Downloads FASTQ files from SRA accessions with automatic read structure detectio
 **Outputs:**
 - `r1_end` (File): R1 FASTQ file
 - `r2_end` (File): R2 FASTQ file (empty for single-end)
+- `unpaired_end` (File?): Reads that lack a mate, only set for paired-end runs that mix paired and unpaired spots (e.g., SRR1039513); not set otherwise
 - `is_paired_end` (Boolean): Paired-end detection flag
 
 ## Usage as a Module
@@ -172,7 +173,7 @@ The module supports flexible resource configuration:
 `fastqdump` picks the `fasterq-dump` mode from the number of reads per spot, because `fasterq-dump` cannot combine `--split-3` with `--include-technical` (it silently falls back to `--split-files`):
 
 - **3 or more reads per spot** (e.g., 10x Chromium with barcode, cDNA, and index reads): `--split-files --include-technical`. Every spot carries every read, so the output files stay synchronized.
-- **Exactly 2 reads per spot** (plain paired-end): `--split-3`. Some runs mix paired and unpaired spots (e.g., SRR1039513). With `--split-files` these produce `_1` and `_2` files with different read counts, so `--split-3` is used instead and spots lacking a mate are written to a separate file. That file is dropped and its read count is logged as a warning.
+- **Exactly 2 reads per spot** (plain paired-end): `--split-3`. Some runs mix paired and unpaired spots (e.g., SRR1039513). With `--split-files` these produce `_1` and `_2` files with different read counts, so `--split-3` is used instead and spots lacking a mate are written to a separate file. That file is returned as the optional `unpaired_end` output and its read count is logged.
 
 The output can contain 2 to 4 files per SRA accession depending on what the submitter uploaded. The file ordering is not consistent across submissions: a 10x Chromium dataset, for example, may land as `{R1=28bp, R2=98bp, I1=8bp}` in any file-index order. To return biological reads reliably, `fastqdump` inspects each output file and assigns roles by read length:
 
