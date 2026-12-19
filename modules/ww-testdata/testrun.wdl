@@ -101,6 +101,9 @@ workflow testdata_example {
 
   call ww_testdata.download_10x_h5_data { }
 
+  # Download PRS-CSx example data (streams ~9 GB of LD panels to extract chr22)
+  call ww_testdata.download_prscsx_data { }
+
   call validate_outputs { input:
     ref_fasta = download_ref_data.fasta,
     ref_fasta_index = download_ref_data.fasta_index,
@@ -168,7 +171,13 @@ workflow testdata_example {
     merged_demo_fasta = merge_fastas_with_prefix.merged_fasta,
     merged_demo_fasta_index = merge_fastas_with_prefix.merged_fasta_index,
     rrna_fasta = download_rrna_reference.fasta,
-    h5_matrix = download_10x_h5_data.h5_matrix
+    h5_matrix = download_10x_h5_data.h5_matrix,
+    prscsx_eur_sumstats = download_prscsx_data.eur_sumstats,
+    prscsx_eas_sumstats = download_prscsx_data.eas_sumstats,
+    prscsx_bim_file = download_prscsx_data.bim_file,
+    prscsx_eur_ref_tarball = download_prscsx_data.eur_ref_tarball,
+    prscsx_eas_ref_tarball = download_prscsx_data.eas_ref_tarball,
+    prscsx_snpinfo_file = download_prscsx_data.snpinfo_file
   }
 
   output {
@@ -260,6 +269,13 @@ workflow testdata_example {
     File rrna_fasta = download_rrna_reference.fasta
     # Output from 10X H5 data download
     File tenx_h5_matrix = download_10x_h5_data.h5_matrix
+    # Outputs from PRS-CSx test data download
+    File prscsx_eur_sumstats = download_prscsx_data.eur_sumstats
+    File prscsx_eas_sumstats = download_prscsx_data.eas_sumstats
+    File prscsx_bim_file = download_prscsx_data.bim_file
+    File prscsx_eur_ref_tarball = download_prscsx_data.eur_ref_tarball
+    File prscsx_eas_ref_tarball = download_prscsx_data.eas_ref_tarball
+    File prscsx_snpinfo_file = download_prscsx_data.snpinfo_file
     # Validation report summarizing all outputs
     File validation_report = validate_outputs.report
   }
@@ -341,6 +357,12 @@ task validate_outputs {
     merged_demo_fasta_index: "Index for the merged FASTA to validate"
     rrna_fasta: "Human 45S rRNA precursor FASTA from download_rrna_reference to validate"
     h5_matrix: "10X filtered feature-barcode matrix H5 file from download_10x_h5_data to validate"
+    prscsx_eur_sumstats: "PRS-CSx EUR example summary statistics to validate"
+    prscsx_eas_sumstats: "PRS-CSx EAS example summary statistics to validate"
+    prscsx_bim_file: "PRS-CSx example bim file to validate"
+    prscsx_eur_ref_tarball: "PRS-CSx EUR chr22 LD reference tarball to validate"
+    prscsx_eas_ref_tarball: "PRS-CSx EAS chr22 LD reference tarball to validate"
+    prscsx_snpinfo_file: "PRS-CSx chr22 SNP information file to validate"
     cpu_cores: "Number of CPU cores to use for validation"
     memory_gb: "Memory allocation in GB for the task"
   }
@@ -413,6 +435,12 @@ task validate_outputs {
     File merged_demo_fasta_index
     File rrna_fasta
     File h5_matrix
+    File prscsx_eur_sumstats
+    File prscsx_eas_sumstats
+    File prscsx_bim_file
+    File prscsx_eur_ref_tarball
+    File prscsx_eas_ref_tarball
+    File prscsx_snpinfo_file
     Int cpu_cores = 1
     Int memory_gb = 2
   }
@@ -513,6 +541,12 @@ task validate_outputs {
     validate_file "~{merged_demo_fasta_index}" "Merged demo FASTA index" || validation_passed=false
     validate_file "~{rrna_fasta}" "Human 45S rRNA precursor FASTA" || validation_passed=false
     validate_file "~{h5_matrix}" "10X H5 matrix" || validation_passed=false
+    validate_file "~{prscsx_eur_sumstats}" "PRS-CSx EUR summary statistics" || validation_passed=false
+    validate_file "~{prscsx_eas_sumstats}" "PRS-CSx EAS summary statistics" || validation_passed=false
+    validate_file "~{prscsx_bim_file}" "PRS-CSx example bim file" || validation_passed=false
+    validate_file "~{prscsx_eur_ref_tarball}" "PRS-CSx EUR chr22 LD reference tarball" || validation_passed=false
+    validate_file "~{prscsx_eas_ref_tarball}" "PRS-CSx EAS chr22 LD reference tarball" || validation_passed=false
+    validate_file "~{prscsx_snpinfo_file}" "PRS-CSx chr22 SNP information file" || validation_passed=false
 
     # Additional check: Verify no N bases in clean amplicon
     echo "" >> validation_report.txt
@@ -528,7 +562,7 @@ task validate_outputs {
     {
       echo ""
       echo "=== Validation Summary ==="
-      echo "Total files validated: 65"
+      echo "Total files validated: 71"
     } >> validation_report.txt
 
     if [[ "$validation_passed" == "true" ]]; then
