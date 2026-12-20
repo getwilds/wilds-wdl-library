@@ -140,6 +140,8 @@ The HPC test workflow automatically:
 
 ## Fred Hutch Notes
 
+> **Warning: not compatible with PROOF.** This module uses WDL `version 1.2`, but PROOF currently only supports WDL `version 1.0`, so it cannot be submitted through PROOF at this time. Fred Hutch users can still run it directly on the HPC with Sprocket (see "Testing the Module" above) or miniWDL. This note will be removed once PROOF supports WDL 1.2.
+
 At Fred Hutch, the parameters and databases are available at `/shared/biodata/alphafold3` on the Chorus partition. The Fred Hutch SciWiki page for [AlphaFold 3](https://sciwiki.fredhutch.org/compdemos/alphafold3/) describes requesting 2 or 4 GPUs, a maximum of 8 CPUs per task, and up to 1024 GB of memory for large jobs. Adjust `cpu_cores` and `memory_gb` accordingly.
 
 The repository's Sprocket HPC configuration ([`.github/configs/sprocket-hpc.toml`](../../.github/configs/sprocket-hpc.toml)) routes GPU tasks to the `chorus` partition, which is what lets `testrun_hpc.wdl` see the shared weights and databases.
@@ -179,7 +181,7 @@ AlphaFold 3 outputs and model parameters are subject to the [AlphaFold 3 output 
 
 For questions about this module or to report issues:
 - Open an issue in the [WILDS WDL Library repository](https://github.com/getwilds/wilds-wdl-library/issues)
-- Contact the Fred Hutch Office of the Chief Data Officer (OCDO) at wilds@fredhutch.org
+- Contact the [Fred Hutch Translational Data Accelerator (TDA)](https://accelerator.fredhutch.org/) at wilds@fredhutch.org
 - See the library's [Contributor Guide](https://github.com/getwilds/wilds-wdl-library/blob/main/.github/CONTRIBUTING.md) for detailed guidelines
 
 ## Related Resources
