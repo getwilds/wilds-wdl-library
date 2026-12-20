@@ -158,6 +158,7 @@ For detailed information on configuring and using Cirro pipelines, see the [offi
 | `rmats_anchor_length` | Minimum nucleotides at junction ends | Int | No | 1 |
 | `rmats_novel_splice_sites` | Enable unannotated splice site detection | Boolean | No | false |
 | `rmats_cstat` | Cutoff splicing difference for statistical testing | Float | No | 0.0001 |
+| `jcast_uniprot_fasta` | UniProt FASTA for canonical sequences; if omitted, JCAST queries the UniProt API per gene | File | No | - |
 | `jcast_min_read_count` | Minimum junction read count for translation | Int | No | 1 |
 | `jcast_qvalue_min` | Minimum FDR q-value threshold | Float | No | 0 |
 | `jcast_qvalue_max` | Maximum FDR q-value threshold | Float | No | 1 |

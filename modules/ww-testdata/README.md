@@ -21,7 +21,7 @@ Rather than maintaining large static test datasets, `ww-testdata` enables:
 
 This module is part of the [WILDS WDL Library](https://github.com/getwilds/wilds-wdl-library) and contains:
 
-- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_alphafold3_json`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `download_jcast_test_data`, `download_pao1_ref`
+- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_alphafold3_json`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `download_jcast_test_data`, `download_prscsx_data`, `download_pao1_ref`
 - **Test workflow**: `testrun.wdl` (demonstration workflow that executes all tasks)
 
 ## Usage
@@ -851,7 +851,7 @@ call glimpse2_tasks.glimpse2_phase {
 
 ### download_jcast_test_data
 
-Downloads example rMATS output files and Ensembl reference data for JCAST alternative splicing proteomics testing. These files are downloaded from the official JCAST repository.
+Downloads example rMATS output files, Ensembl reference data, and a UniProt FASTA for JCAST alternative splicing proteomics testing. These files are downloaded from the official JCAST repository (pinned to the `v0.4.0` tag).
 
 **Use Case**: When testing the ww-jcast module for alternative splicing proteomics, you need rMATS output files containing splice junction information, along with Ensembl-format GTF and genome FASTA files. JCAST specifically requires Ensembl GTF format (with `transcript_type` attribute), which differs from UCSC/RefSeq formats.
 
@@ -864,8 +864,9 @@ Downloads example rMATS output files and Ensembl reference data for JCAST altern
 - `rmats_output` (File): Tarball containing rMATS output files (SE.MATS.JC.txt, MXE.MATS.JC.txt, RI.MATS.JC.txt, A3SS.MATS.JC.txt, A5SS.MATS.JC.txt)
 - `gtf_file` (File): Ensembl GTF annotation file (human chromosome 15, GRCh38.89)
 - `genome_fasta` (File): Ensembl genome FASTA file (human chromosome 15, GRCh38)
+- `uniprot_fasta` (File): Swiss-Prot human FASTA with isoforms (chromosome 15 subset, UniProt release 2026_04). Pass it to `ww-jcast` as `uniprot_fasta` so JCAST does not query the UniProt API
 
-**Data Source**: https://github.com/ed-lau/jcast/tree/master/tests/data
+**Data Source**: https://github.com/ed-lau/jcast/tree/v0.4.0/tests/data. UniProt data are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), (c) The UniProt Consortium.
 
 **Example Usage**:
 ```wdl
@@ -877,7 +878,48 @@ call jcast_tasks.jcast {
   input:
     rmats_directory = download_jcast_test_data.rmats_output,
     gtf_file = download_jcast_test_data.gtf_file,
-    genome_fasta = download_jcast_test_data.genome_fasta
+    genome_fasta = download_jcast_test_data.genome_fasta,
+    uniprot_fasta = download_jcast_test_data.uniprot_fasta
+}
+```
+
+### download_prscsx_data
+
+Downloads PRS-CSx test data: the upstream chromosome 22 example GWAS summary statistics (EUR and EAS) and bim file, plus 1000 Genomes EUR and EAS LD reference panels trimmed to chromosome 22.
+
+**Use Case**: PRS-CSx needs multi-population summary statistics, a target bim file, and LD reference panels. The official panels are about 4.5 GB each and only ship as one tarball per population, so this task streams each tarball, keeps only the chromosome 22 block file, and repackages it with the same directory layout.
+
+**Download size warning**: Each panel tarball must be streamed in full to reach chromosome 22, so a run transfers roughly 9 GB (nothing large is stored on disk, but expect several minutes to tens of minutes depending on bandwidth).
+
+**Inputs**:
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 2)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/bcftools:1.19`)
+
+**Outputs**:
+- `eur_sumstats` (File): Example EUR GWAS summary statistics (chromosome 22, 1000 SNPs)
+- `eas_sumstats` (File): Example EAS GWAS summary statistics (chromosome 22, 1000 SNPs)
+- `bim_file` (File): Example target dataset PLINK bim file (chromosome 22, 1000 SNPs)
+- `eur_ref_tarball` (File): EUR 1000 Genomes LD reference panel tarball with chromosome 22 only
+- `eas_ref_tarball` (File): EAS 1000 Genomes LD reference panel tarball with chromosome 22 only
+- `snpinfo_file` (File): 1000 Genomes PRS-CSx SNP information file filtered to chromosome 22
+
+**Data Source**: Example files from https://github.com/getian107/PRScsx (pinned commit `bdf5f30`); LD panels from https://personal.broadinstitute.org/hhuang//public//PRS-CSx/Reference/1KG
+
+**Example Usage**:
+```wdl
+call testdata.download_prscsx_data { }
+
+call prscsx_tasks.prscsx {
+  input:
+    sample_name = "demo_trait",
+    sumstats_files = [download_prscsx_data.eur_sumstats, download_prscsx_data.eas_sumstats],
+    n_gwas = [200000, 100000],
+    populations = ["EUR", "EAS"],
+    bim_file = download_prscsx_data.bim_file,
+    ref_tarballs = [download_prscsx_data.eur_ref_tarball, download_prscsx_data.eas_ref_tarball],
+    snpinfo_file = download_prscsx_data.snpinfo_file,
+    chromosomes = "22"
 }
 ```
 

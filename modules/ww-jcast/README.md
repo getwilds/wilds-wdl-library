@@ -30,6 +30,7 @@ Translates alternative splicing events from rMATS output into protein sequences 
 | `rmats_directory` | File | Yes | - | Directory (or tarball or zip file) containing rMATS output files (e.g., SE.MATS.JC.txt, MXE.MATS.JC.txt, etc.) |
 | `gtf_file` | File | Yes | - | Ensembl GTF annotation file for the reference genome |
 | `genome_fasta` | File | Yes | - | Reference genome FASTA file (should be unmasked) |
+| `uniprot_fasta` | File | No | - | UniProt FASTA (e.g. Swiss-Prot with isoforms) for canonical sequences. If omitted, JCAST queries the UniProt API per gene, which can fail on outages or rate limits |
 | `output_name` | String | No | `jcast_output` | Prefix for output file names |
 | `min_read_count` | Int | No | `1` | Minimum skipped junction read count for translation |
 | `use_gmm` | Boolean | No | `false` | Use Gaussian mixture model for read count cutoff |
@@ -39,11 +40,11 @@ Translates alternative splicing events from rMATS output into protein sequences 
 | `splice_types` | String | No | `""` | Comma-separated splice types to process (MXE,RI,SE,A3SS,A5SS) |
 | `cpu_cores` | Int | No | `2` | Number of CPU cores allocated |
 | `memory_gb` | Int | No | `8` | Memory allocated in GB |
-| `docker_image` | String | No | `getwilds/jcast:0.3.5` | Docker image to use for this task |
+| `docker_image` | String | No | `getwilds/jcast:0.4.0` | Docker image to use for this task |
 
 **Outputs:**
 - `output_fasta` (File): Combined FASTA file containing all translated protein sequences from alternative splicing events
-- `output_directory` (File): Tarball containing all JCAST output files, including tier-specific FASTA files (T1, T2, T3, T4, canonical, orphan)
+- `output_directory` (File): Tarball containing all JCAST output files, including tier-specific FASTA files (T1, T1 alt terminus, T2, T4, canonical, orphan)
 
 ### Output Contents
 
@@ -142,8 +143,8 @@ Note: The test uses Ensembl-format files from the JCAST repository rather than `
 
 ## Docker Container
 
-This module uses the `getwilds/jcast:0.3.5` container image from the [WILDS Docker Library](https://github.com/getwilds/wilds-docker-library), which includes:
-- JCAST v0.3.5
+This module uses the `getwilds/jcast:0.4.0` container image from the [WILDS Docker Library](https://github.com/getwilds/wilds-docker-library), which includes:
+- JCAST v0.4.0
 - Python 3.11
 - All required dependencies
 
