@@ -74,6 +74,8 @@ workflow testdata_example {
 
   call ww_testdata.create_test_protein_fasta { }
 
+  call ww_testdata.create_test_alphafold3_json { }
+
   call ww_testdata.download_glimpse2_genetic_map { }
 
   call ww_testdata.download_glimpse2_reference_panel { }
@@ -83,6 +85,8 @@ workflow testdata_example {
   call ww_testdata.download_glimpse2_truth_vcf { }
 
   call ww_testdata.generate_sjl_data { }
+
+  call ww_testdata.generate_metal_gwas_data { }
 
   call ww_testdata.download_jcast_test_data { }
 
@@ -102,6 +106,9 @@ workflow testdata_example {
   call ww_testdata.download_10x_h5_data { }
 
   call ww_testdata.generate_multisusie_data { }
+
+  # Download PRS-CSx example data (streams ~9 GB of LD panels to extract chr22)
+  call ww_testdata.download_prscsx_data { }
 
   call validate_outputs { input:
     ref_fasta = download_ref_data.fasta,
@@ -148,6 +155,7 @@ workflow testdata_example {
     pairtree_sampleA_vcf = create_pairtree_vcfs.sampleA_vcf,
     pairtree_sampleB_vcf = create_pairtree_vcfs.sampleB_vcf,
     test_protein_fasta = create_test_protein_fasta.test_fasta,
+    test_alphafold3_json = create_test_alphafold3_json.test_json,
     glimpse2_genetic_map = download_glimpse2_genetic_map.genetic_map,
     glimpse2_reference_vcf = download_glimpse2_reference_panel.reference_vcf,
     glimpse2_reference_vcf_index = download_glimpse2_reference_panel.reference_vcf_index,
@@ -159,6 +167,7 @@ workflow testdata_example {
     glimpse2_truth_vcf_index = download_glimpse2_truth_vcf.truth_vcf_index,
     sjl_tile_rds = generate_sjl_data.tile_rds,
     sjl_border_points_csv = generate_sjl_data.border_points_csv,
+    metal_gwas_files = generate_metal_gwas_data.gwas_files,
     jcast_rmats_output = download_jcast_test_data.rmats_output,
     jcast_gtf_file = download_jcast_test_data.gtf_file,
     jcast_genome_fasta = download_jcast_test_data.genome_fasta,
@@ -172,7 +181,13 @@ workflow testdata_example {
     rrna_fasta = download_rrna_reference.fasta,
     h5_matrix = download_10x_h5_data.h5_matrix,
     multisusie_sumstats = generate_multisusie_data.sumstats,
-    multisusie_ld_matrices = generate_multisusie_data.ld_matrices
+    multisusie_ld_matrices = generate_multisusie_data.ld_matrices,
+    prscsx_eur_sumstats = download_prscsx_data.eur_sumstats,
+    prscsx_eas_sumstats = download_prscsx_data.eas_sumstats,
+    prscsx_bim_file = download_prscsx_data.bim_file,
+    prscsx_eur_ref_tarball = download_prscsx_data.eur_ref_tarball,
+    prscsx_eas_ref_tarball = download_prscsx_data.eas_ref_tarball,
+    prscsx_snpinfo_file = download_prscsx_data.snpinfo_file
   }
 
   output {
@@ -235,6 +250,8 @@ workflow testdata_example {
     File pairtree_sampleB_vcf = create_pairtree_vcfs.sampleB_vcf
     # Output from test protein FASTA creation
     File test_protein_fasta = create_test_protein_fasta.test_fasta
+    # Output from AlphaFold 3 test input JSON creation
+    File test_alphafold3_json = create_test_alphafold3_json.test_json
     # Outputs from GLIMPSE2 test data downloads
     File glimpse2_genetic_map = download_glimpse2_genetic_map.genetic_map
     File glimpse2_reference_vcf = download_glimpse2_reference_panel.reference_vcf
@@ -248,6 +265,8 @@ workflow testdata_example {
     # Outputs from SJL synthetic data generation
     File sjl_tile_rds = generate_sjl_data.tile_rds
     File sjl_border_points_csv = generate_sjl_data.border_points_csv
+    # Output from METAL synthetic GWAS data generation
+    Array[File] metal_gwas_files = generate_metal_gwas_data.gwas_files
     # Output from JCAST test data download
     File jcast_rmats_output = download_jcast_test_data.rmats_output
     File jcast_gtf_file = download_jcast_test_data.gtf_file
@@ -268,6 +287,13 @@ workflow testdata_example {
     Array[String] multisusie_population_names = generate_multisusie_data.population_names
     Array[File] multisusie_sumstats = generate_multisusie_data.sumstats
     Array[File] multisusie_ld_matrices = generate_multisusie_data.ld_matrices
+    # Outputs from PRS-CSx test data download
+    File prscsx_eur_sumstats = download_prscsx_data.eur_sumstats
+    File prscsx_eas_sumstats = download_prscsx_data.eas_sumstats
+    File prscsx_bim_file = download_prscsx_data.bim_file
+    File prscsx_eur_ref_tarball = download_prscsx_data.eur_ref_tarball
+    File prscsx_eas_ref_tarball = download_prscsx_data.eas_ref_tarball
+    File prscsx_snpinfo_file = download_prscsx_data.snpinfo_file
     # Validation report summarizing all outputs
     File validation_report = validate_outputs.report
   }
@@ -326,6 +352,7 @@ task validate_outputs {
     pairtree_sampleA_vcf: "Pairtree synthetic daughter-line-A VCF to validate"
     pairtree_sampleB_vcf: "Pairtree synthetic daughter-line-B VCF to validate"
     test_protein_fasta: "Test protein FASTA file for structure prediction to validate"
+    test_alphafold3_json: "Test AlphaFold 3 input JSON file to validate"
     glimpse2_genetic_map: "GLIMPSE2 genetic map file to validate"
     glimpse2_reference_vcf: "GLIMPSE2 reference panel BCF file to validate"
     glimpse2_reference_vcf_index: "GLIMPSE2 reference panel BCF index to validate"
@@ -337,6 +364,7 @@ task validate_outputs {
     glimpse2_truth_vcf_index: "GLIMPSE2 truth VCF index to validate"
     sjl_tile_rds: "Synthetic SJL tile RDS file to validate"
     sjl_border_points_csv: "Synthetic SJL border points CSV file to validate"
+    metal_gwas_files: "Synthetic METAL GWAS summary statistics files to validate"
     jcast_rmats_output: "JCAST rMATS output tarball to validate"
     jcast_gtf_file: "JCAST Ensembl GTF annotation file to validate"
     jcast_genome_fasta: "JCAST Ensembl genome FASTA file to validate"
@@ -351,6 +379,12 @@ task validate_outputs {
     h5_matrix: "10X filtered feature-barcode matrix H5 file from download_10x_h5_data to validate"
     multisusie_sumstats: "Array of per-population summary statistics files from generate_multisusie_data to validate"
     multisusie_ld_matrices: "Array of per-population LD matrix files from generate_multisusie_data to validate"
+    prscsx_eur_sumstats: "PRS-CSx EUR example summary statistics to validate"
+    prscsx_eas_sumstats: "PRS-CSx EAS example summary statistics to validate"
+    prscsx_bim_file: "PRS-CSx example bim file to validate"
+    prscsx_eur_ref_tarball: "PRS-CSx EUR chr22 LD reference tarball to validate"
+    prscsx_eas_ref_tarball: "PRS-CSx EAS chr22 LD reference tarball to validate"
+    prscsx_snpinfo_file: "PRS-CSx chr22 SNP information file to validate"
     cpu_cores: "Number of CPU cores to use for validation"
     memory_gb: "Memory allocation in GB for the task"
   }
@@ -400,6 +434,7 @@ task validate_outputs {
     File pairtree_sampleA_vcf
     File pairtree_sampleB_vcf
     File test_protein_fasta
+    File test_alphafold3_json
     File glimpse2_genetic_map
     File glimpse2_reference_vcf
     File glimpse2_reference_vcf_index
@@ -411,6 +446,7 @@ task validate_outputs {
     File glimpse2_truth_vcf_index
     File sjl_tile_rds
     File sjl_border_points_csv
+    Array[File] metal_gwas_files
     File jcast_rmats_output
     File jcast_gtf_file
     File jcast_genome_fasta
@@ -425,6 +461,12 @@ task validate_outputs {
     File h5_matrix
     Array[File] multisusie_sumstats
     Array[File] multisusie_ld_matrices
+    File prscsx_eur_sumstats
+    File prscsx_eas_sumstats
+    File prscsx_bim_file
+    File prscsx_eur_ref_tarball
+    File prscsx_eas_ref_tarball
+    File prscsx_snpinfo_file
     Int cpu_cores = 1
     Int memory_gb = 2
   }
@@ -502,6 +544,7 @@ task validate_outputs {
     validate_file "~{pairtree_sampleA_vcf}" "Pairtree synthetic daughter-line-A VCF" || validation_passed=false
     validate_file "~{pairtree_sampleB_vcf}" "Pairtree synthetic daughter-line-B VCF" || validation_passed=false
     validate_file "~{test_protein_fasta}" "Test protein FASTA" || validation_passed=false
+    validate_file "~{test_alphafold3_json}" "Test AlphaFold 3 input JSON" || validation_passed=false
     validate_file "~{glimpse2_genetic_map}" "GLIMPSE2 genetic map" || validation_passed=false
     validate_file "~{glimpse2_reference_vcf}" "GLIMPSE2 reference panel BCF" || validation_passed=false
     validate_file "~{glimpse2_reference_vcf_index}" "GLIMPSE2 reference panel BCF index" || validation_passed=false
@@ -513,6 +556,9 @@ task validate_outputs {
     validate_file "~{glimpse2_truth_vcf_index}" "GLIMPSE2 truth VCF index" || validation_passed=false
     validate_file "~{sjl_tile_rds}" "SJL synthetic tile RDS" || validation_passed=false
     validate_file "~{sjl_border_points_csv}" "SJL synthetic border points CSV" || validation_passed=false
+    for gwas_file in ~{sep=" " metal_gwas_files}; do
+      validate_file "$gwas_file" "METAL synthetic GWAS summary statistics" || validation_passed=false
+    done
     validate_file "~{jcast_rmats_output}" "JCAST rMATS output tarball" || validation_passed=false
     validate_file "~{jcast_gtf_file}" "JCAST Ensembl GTF file" || validation_passed=false
     validate_file "~{jcast_genome_fasta}" "JCAST Ensembl genome FASTA" || validation_passed=false
@@ -525,6 +571,12 @@ task validate_outputs {
     validate_file "~{merged_demo_fasta_index}" "Merged demo FASTA index" || validation_passed=false
     validate_file "~{rrna_fasta}" "Human 45S rRNA precursor FASTA" || validation_passed=false
     validate_file "~{h5_matrix}" "10X H5 matrix" || validation_passed=false
+    validate_file "~{prscsx_eur_sumstats}" "PRS-CSx EUR summary statistics" || validation_passed=false
+    validate_file "~{prscsx_eas_sumstats}" "PRS-CSx EAS summary statistics" || validation_passed=false
+    validate_file "~{prscsx_bim_file}" "PRS-CSx example bim file" || validation_passed=false
+    validate_file "~{prscsx_eur_ref_tarball}" "PRS-CSx EUR chr22 LD reference tarball" || validation_passed=false
+    validate_file "~{prscsx_eas_ref_tarball}" "PRS-CSx EAS chr22 LD reference tarball" || validation_passed=false
+    validate_file "~{prscsx_snpinfo_file}" "PRS-CSx chr22 SNP information file" || validation_passed=false
 
     # Validate MultiSuSiE synthetic data files
     for sumstats_file in ~{sep=' ' multisusie_sumstats}; do
@@ -548,7 +600,7 @@ task validate_outputs {
     {
       echo ""
       echo "=== Validation Summary ==="
-      echo "Total files validated: 65"
+      echo "Total files validated: 74"
     } >> validation_report.txt
 
     if [[ "$validation_passed" == "true" ]]; then
