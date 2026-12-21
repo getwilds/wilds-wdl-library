@@ -105,6 +105,8 @@ workflow testdata_example {
 
   call ww_testdata.download_10x_h5_data { }
 
+  call ww_testdata.generate_multisusie_data { }
+
   # Download PRS-CSx example data (streams ~9 GB of LD panels to extract chr22)
   call ww_testdata.download_prscsx_data { }
 
@@ -178,6 +180,8 @@ workflow testdata_example {
     merged_demo_fasta_index = merge_fastas_with_prefix.merged_fasta_index,
     rrna_fasta = download_rrna_reference.fasta,
     h5_matrix = download_10x_h5_data.h5_matrix,
+    multisusie_sumstats = generate_multisusie_data.sumstats,
+    multisusie_ld_matrices = generate_multisusie_data.ld_matrices,
     prscsx_eur_sumstats = download_prscsx_data.eur_sumstats,
     prscsx_eas_sumstats = download_prscsx_data.eas_sumstats,
     prscsx_bim_file = download_prscsx_data.bim_file,
@@ -279,6 +283,10 @@ workflow testdata_example {
     File rrna_fasta = download_rrna_reference.fasta
     # Output from 10X H5 data download
     File tenx_h5_matrix = download_10x_h5_data.h5_matrix
+    # Outputs from MultiSuSiE synthetic data generation
+    Array[String] multisusie_population_names = generate_multisusie_data.population_names
+    Array[File] multisusie_sumstats = generate_multisusie_data.sumstats
+    Array[File] multisusie_ld_matrices = generate_multisusie_data.ld_matrices
     # Outputs from PRS-CSx test data download
     File prscsx_eur_sumstats = download_prscsx_data.eur_sumstats
     File prscsx_eas_sumstats = download_prscsx_data.eas_sumstats
@@ -369,6 +377,8 @@ task validate_outputs {
     merged_demo_fasta_index: "Index for the merged FASTA to validate"
     rrna_fasta: "Human 45S rRNA precursor FASTA from download_rrna_reference to validate"
     h5_matrix: "10X filtered feature-barcode matrix H5 file from download_10x_h5_data to validate"
+    multisusie_sumstats: "Array of per-population summary statistics files from generate_multisusie_data to validate"
+    multisusie_ld_matrices: "Array of per-population LD matrix files from generate_multisusie_data to validate"
     prscsx_eur_sumstats: "PRS-CSx EUR example summary statistics to validate"
     prscsx_eas_sumstats: "PRS-CSx EAS example summary statistics to validate"
     prscsx_bim_file: "PRS-CSx example bim file to validate"
@@ -449,6 +459,8 @@ task validate_outputs {
     File merged_demo_fasta_index
     File rrna_fasta
     File h5_matrix
+    Array[File] multisusie_sumstats
+    Array[File] multisusie_ld_matrices
     File prscsx_eur_sumstats
     File prscsx_eas_sumstats
     File prscsx_bim_file
@@ -565,6 +577,14 @@ task validate_outputs {
     validate_file "~{prscsx_eur_ref_tarball}" "PRS-CSx EUR chr22 LD reference tarball" || validation_passed=false
     validate_file "~{prscsx_eas_ref_tarball}" "PRS-CSx EAS chr22 LD reference tarball" || validation_passed=false
     validate_file "~{prscsx_snpinfo_file}" "PRS-CSx chr22 SNP information file" || validation_passed=false
+
+    # Validate MultiSuSiE synthetic data files
+    for sumstats_file in ~{sep=' ' multisusie_sumstats}; do
+      validate_file "$sumstats_file" "MultiSuSiE summary statistics file" || validation_passed=false
+    done
+    for ld_file in ~{sep=' ' multisusie_ld_matrices}; do
+      validate_file "$ld_file" "MultiSuSiE LD matrix file" || validation_passed=false
+    done
 
     # Additional check: Verify no N bases in clean amplicon
     echo "" >> validation_report.txt
