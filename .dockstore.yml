@@ -5,6 +5,22 @@ tools:
   # MODULES - Individual tool-specific task collections
   # =============================================================================
 
+  - name: ww-alphafold3
+    subclass: WDL
+    primaryDescriptorPath: /modules/ww-alphafold3/ww-alphafold3.wdl
+    readMePath: /modules/ww-alphafold3/README.md
+    authors:
+      - name: Taylor Firman
+        email: tfirman@fredhutch.org
+        role: Research Informatics Data Scientist
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0009-0002-2052-1084
+    topic: WDL module for biomolecular structure prediction using AlphaFold 3
+    enableAutoDois: true
+    filters:
+      branches:
+        - main
+
   - name: ww-annotsv
     subclass: WDL
     primaryDescriptorPath: /modules/ww-annotsv/ww-annotsv.wdl
