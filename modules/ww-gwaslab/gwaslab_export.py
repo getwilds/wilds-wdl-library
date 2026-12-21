@@ -4,12 +4,6 @@
 Each population is written as a tab-delimited file with the columns SNP, A1, A2, BETA, SE,
 which is the input format of PRS-CSx and (by column name) of MultiSuSiE.
 
-By default every population is written independently. With --align-populations, only
-variants present in every population are kept, in the same order in every output, which
-is what MultiSuSiE requires. In that mode variants are matched by chromosome, position,
-and allele set, and the sign of BETA is flipped so that all populations use the effect
-allele of the first population. Strand flips are not resolved, so palindromic (A/T or C/G)
-variants are assumed to be on the same strand in every population.
 
 Writes <population_name>.formatted.tsv for each population and
 formatted_sumstats_manifest.txt (one output path per line, in the input population order).

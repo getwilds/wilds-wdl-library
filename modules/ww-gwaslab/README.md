@@ -7,7 +7,7 @@ A WILDS WDL module for standardizing, quality-controlling, and visualizing genom
 
 ## Overview
 
-This module wraps GWASLab, a Python toolkit for working with GWAS summary statistics. It provides three tasks: `sumstats_qc`, which loads a summary statistics file, standardizes it, and runs GWASLab's basic quality control checks; `plot_manhattan_qq`, which generates Manhattan and QQ plots from GWASLab-format summary statistics; and `export_sumstats`, which converts the cleaned statistics into a common `SNP`, `A1`, `A2`, `BETA`, `SE` table, the input format of [ww-prscsx](../ww-prscsx/) and [ww-multisusie](../ww-multisusie/). The tasks are designed to be chained together, with the cleaned output of `sumstats_qc` feeding directly into the plotting and export tasks. This module does not import the other modules; composition happens in pipelines.
+This module wraps GWASLab, a Python toolkit for working with GWAS summary statistics. It provides three tasks: `sumstats_qc`, which loads a summary statistics file, standardizes it, and runs GWASLab's basic quality control checks; `plot_manhattan_qq`, which generates Manhattan and QQ plots from GWASLab-format summary statistics; and `export_sumstats`, which converts the cleaned statistics into a common `SNP`, `A1`, `A2`, `BETA`, `SE` table, the input format of [ww-prscsx](../ww-prscsx/) and [ww-multisusie](../ww-multisusie/). The tasks are designed to be chained together, with the cleaned output of `sumstats_qc` feeding directly into the plotting and export tasks.
 
 ## Module Structure
 
@@ -23,6 +23,12 @@ This module is part of the [WILDS WDL Library](https://github.com/getwilds/wilds
 ### `sumstats_qc`
 
 Loads GWAS summary statistics, standardizes variant IDs, chromosomes, positions, alleles, and statistics, normalizes indels, sorts by genomic coordinate, and writes the cleaned result. Variants that fail sanity checks (for example malformed IDs or out-of-range positions) are removed or flagged, and every step is recorded in the log.
+
+Uses the `gwaslab_qc.py` script.
+
+We recommend specific parameters settings if using PRS-CSx downstream:
+- `rsid_col` = the rsID column
+
 
 **Inputs:**
 - `sumstats` (File): GWAS summary statistics file (delimited text, optionally gzip-compressed) with a header row
@@ -51,6 +57,8 @@ Loads GWAS summary statistics, standardizes variant IDs, chromosomes, positions,
 
 Generates a Manhattan plot, a QQ plot, or both side by side from GWASLab-format summary statistics.
 
+Uses the `gwaslab_plot.py` script.
+
 **Inputs:**
 - `sumstats` (File): Summary statistics in GWASLab format, such as the `qc_sumstats` output of `sumstats_qc`
 - `sample_name` (String): Name identifier for the summary statistics, used as the output file prefix
@@ -67,7 +75,7 @@ Generates a Manhattan plot, a QQ plot, or both side by side from GWASLab-format 
 
 ### `export_sumstats`
 
-Converts GWASLab-format summary statistics for one or more populations into tab-delimited tables with the columns `SNP`, `A1`, `A2`, `BETA`, `SE`. This is the input format of [ww-prscsx](../ww-prscsx/) and, read by column name, of [ww-multisusie](../ww-multisusie/). Variants without an ID are dropped. The task fails with a clear message if the requested ID column is missing.
+Converts GWASLab-format summary statistics for one or more populations into tab-delimited tables with the columns `SNP`, `A1`, `A2`, `BETA`, `SE`. This is the input format of [ww-prscsx](../ww-prscsx/) and, read by column name, of [ww-multisusie](../ww-multisusie/). Variants without an ID are dropped.
 
 The two downstream tools differ in how they treat multiple populations, which is controlled by `align_populations`:
 - **`align_populations = false` (default, PRS-CSx):** each population is written independently with its own variants, and duplicate IDs are collapsed to the first occurrence. PRS-CSx matches the `SNP` column against the rsIDs in its LD reference, so keep the default `snp_column` of `rsID` and map the rsID column by setting `rsid_col` in `sumstats_qc`.
