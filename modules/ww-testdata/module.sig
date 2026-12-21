@@ -1,4 +1,4 @@
 {
   "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
-  "signature": "EcXOgbEmCZp8VhiVI1AukHpJTmoe/S38GI+MUzFT0oIQN9EQH7Q8saLWbls/GeJdKP8Sd2PHxMtMgxgQNddLBA=="
+  "signature": "Bas7DwUpCzdkf7ZVbgRKvMSL2l7QFQY2qJpSlPwePUu8C9FTngfO76He5RsLoP9vHYrrAHSX5/M5hK+fxWFQBA=="
 }
