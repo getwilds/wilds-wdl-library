@@ -121,6 +121,16 @@ The test workflow automatically:
 2. Runs `multisusie_rss` on the simulated data
 3. Writes the PIP table and credible sets
 
+## Design Notes
+
+This module is a first draft. MultiSuSiE is a Python package with no command-line interface or standard file formats, so the wrapper script (`multisusie_rss.py`) and its input and output formats were designed for this module rather than copied from an upstream workflow. They are meant to be a reasonable starting point and can be adjusted as users' needs become clear.
+
+**Choices made for this module (open to change):**
+- Input files: a per-population TSV (`variant_id`, `beta`, `se`) and a headerless tab-delimited LD matrix. Upstream takes numpy arrays, and its tutorial suggests users would typically produce summary statistics with PLINK2 and LD matrices with LDstore2, so a conversion step may be needed in practice.
+- Output files: a PIP table with per-population effect sizes, and a table of credible sets that pass the purity filter.
+- `min_abs_corr` defaults to 0.5 here (the usual SuSiE purity threshold), while the upstream function defaults to 0. Credible sets that fail the purity filter are dropped from `credible_sets`.
+- `rho` is a single scalar applied to all population pairs. Upstream also accepts a full K x K matrix.
+
 ## Docker Container
 
 This module uses the `getwilds/multisusie:1.0` container image, which includes:
@@ -167,6 +177,6 @@ For questions about this module or to report issues:
 ## Related Resources
 
 - **[WILDS Docker Library](https://github.com/getwilds/wilds-docker-library)**: Container images used by WDL workflows
-- **[WILDS Documentation](https://getwilds.org/)**: Comprehensive guides and best practices
+- **[SciWiki Documentation](https://sciwiki.fredhutch.org/datascience/wilds_wdl/)**: Comprehensive guide and best practices
 - **[WDL Specification](https://openwdl.org/)**: Official WDL language documentation
 - **[MultiSuSiE](https://github.com/jordanero/MultiSuSiE)**: Upstream tool repository
