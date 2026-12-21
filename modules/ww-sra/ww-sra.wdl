@@ -14,6 +14,7 @@ task fastqdump {
     outputs: {
         r1_end: "R1 fastq file downloaded for the sample in question",
         r2_end: "R2 fastq file downloaded for the sample in question (empty file for single-end reads)",
+        unpaired_end: "Optional FASTQ of reads that lack a mate (only produced for paired-end runs that mix paired and unpaired spots, e.g. SRR1039513; not set otherwise)",
         is_paired_end: "boolean indicating whether the sample used paired-end sequencing"
     }
     topic: "any"
@@ -98,13 +99,44 @@ task fastqdump {
       ~{if defined(ngc_file) then "--ngc " + ngc_file else ""} | wc -l)
     if [ "$numLines" -gt 4 ]; then
       echo true > paired_file
-      retry run_fasterq_dump \
-        --threads ~{ncpu} \
-        --outdir ./ \
-        --temp ./fasterq_tmp \
-        --split-files \
-        --include-technical \
-        ~{if defined(ngc_file) then "--ngc " + ngc_file else ""}
+      # fasterq-dump cannot combine --split-3 with --include-technical
+      # (it silently falls back to --split-files). The two layouts need
+      # different modes:
+      #   - 3+ reads per spot (e.g. 10x: R1, R2, I1): technical reads must
+      #     be kept, and every spot carries every read, so --split-files
+      #     --include-technical stays synchronized.
+      #   - exactly 2 reads per spot (plain paired-end): use --split-3 so
+      #     spots lacking a mate go to ${sra_id}.fastq rather than leaving
+      #     _1/_2 with unequal read counts (e.g. SRR1039513).
+      reads_per_spot=$((numLines / 4))
+      if [ "$reads_per_spot" -gt 2 ]; then
+        echo "Detected $reads_per_spot reads per spot: using --split-files --include-technical"
+        retry run_fasterq_dump \
+          --threads ~{ncpu} \
+          --outdir ./ \
+          --temp ./fasterq_tmp \
+          --split-files \
+          --include-technical \
+          ~{if defined(ngc_file) then "--ngc " + ngc_file else ""}
+      else
+        echo "Detected $reads_per_spot reads per spot: using --split-3"
+        retry run_fasterq_dump \
+          --threads ~{ncpu} \
+          --outdir ./ \
+          --temp ./fasterq_tmp \
+          --split-3 \
+          ~{if defined(ngc_file) then "--ngc " + ngc_file else ""}
+        # Reads without a mate stay in ${sra_id}.fastq and are returned
+        # as the optional unpaired_end output, so R1/R2 stay synchronized
+        # without discarding any data. The name has no underscore, so the
+        # classification loop below (which globs ${sra_id}_*.fastq) never
+        # picks it up.
+        if [ -s "~{sra_id}.fastq" ]; then
+          echo "NOTE: $(awk 'END {print NR/4}' "~{sra_id}.fastq") reads lack a mate and are returned as unpaired_end" >&2
+        else
+          rm -f "~{sra_id}.fastq"
+        fi
+      fi
     else
       echo false > paired_file
       retry run_fasterq_dump \
@@ -179,13 +211,13 @@ task fastqdump {
       else
         # Two biological files. Longer-median = R2 (cDNA). Equal lengths
         # tie-break by original index, preserving R1=_1, R2=_2 for plain
-        # paired-end submissions.
-        if [ "${bio_lens[1]}" -gt "${bio_lens[0]}" ]; then
-          r1_src="${bio_files[0]}"
-          r2_src="${bio_files[1]}"
-        else
+        # paired-end submissions. Swap only when _1 is strictly longer.
+        if [ "${bio_lens[0]}" -gt "${bio_lens[1]}" ]; then
           r1_src="${bio_files[1]}"
           r2_src="${bio_files[0]}"
+        else
+          r1_src="${bio_files[0]}"
+          r2_src="${bio_files[1]}"
         fi
         # Move via temp names so we don't clobber a source mid-rename.
         mv "$r1_src" "~{sra_id}_r1.tmp.fastq"
@@ -200,6 +232,14 @@ task fastqdump {
         mv "~{sra_id}_r1.tmp.fastq" "~{sra_id}_1.fastq"
         mv "~{sra_id}_r2.tmp.fastq" "~{sra_id}_2.fastq"
         echo "  assigned R1=$r1_src, R2=$r2_src"
+        # Sanity check: mates must have identical read counts. Fail here
+        # rather than hand unsynchronized files to downstream tools.
+        r1_lines=$(wc -l < "~{sra_id}_1.fastq")
+        r2_lines=$(wc -l < "~{sra_id}_2.fastq")
+        if [ "$r1_lines" -ne "$r2_lines" ]; then
+          echo "ERROR: R1 has $((r1_lines / 4)) reads but R2 has $((r2_lines / 4))" >&2
+          exit 1
+        fi
       fi
       echo "=== end classification ==="
     fi
@@ -207,7 +247,7 @@ task fastqdump {
     MAX_READS="~{select_first([max_reads, 0])}"
     if [ "$MAX_READS" -gt 0 ]; then
       max_lines=$((MAX_READS * 4))
-      for f in "~{sra_id}_1.fastq" "~{sra_id}_2.fastq"; do
+      for f in "~{sra_id}_1.fastq" "~{sra_id}_2.fastq" "~{sra_id}.fastq"; do
         if [ -s "$f" ]; then
           head -n $max_lines "$f" > "${f}.tmp" && mv "${f}.tmp" "$f"
         fi
@@ -215,11 +255,15 @@ task fastqdump {
     fi
     # Gzip the output files (fasterq-dump does not support --gzip natively)
     gzip "~{sra_id}_1.fastq" "~{sra_id}_2.fastq"
+    if [ -s "~{sra_id}.fastq" ]; then
+      gzip "~{sra_id}.fastq"
+    fi
   >>>
 
   output {
     File r1_end = "~{sra_id}_1.fastq.gz"
     File r2_end = "~{sra_id}_2.fastq.gz"
+    File? unpaired_end = "~{sra_id}.fastq.gz"
     Boolean is_paired_end = read_boolean("paired_file")
   }
 
