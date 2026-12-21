@@ -77,7 +77,7 @@ Uses the `gwaslab_plot.py` script.
 
 Converts GWASLab-format summary statistics for one or more populations into tab-delimited tables with the columns `SNP`, `A1`, `A2`, `BETA`, `SE`. This is the input format of [ww-prscsx](../ww-prscsx/) and, read by column name, of [ww-multisusie](../ww-multisusie/). Variants without an ID are dropped.
 
-We recommend specific parameters if using PRS-CSx or MultiSuSiE downstream.
+Uses the `gwaslab_export.py` script. We recommend specific parameters if using PRS-CSx or MultiSuSiE downstream:
 
 PRS-CSx:
 - `align_populations = false` (default). Each population is written independently with its own variants, and duplicate IDs are collapsed to the first occurrence.
