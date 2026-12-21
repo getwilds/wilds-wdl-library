@@ -979,14 +979,14 @@ Generates synthetic tile and border points data for testing the `ww-sjl` module 
 
 ### generate_metal_gwas_data
 
-Generates small synthetic GWAS summary statistics files (one per study) for testing the `ww-metal` module. All studies share the same markers; every 25th marker carries a true effect (beta 0.3) and the rest are null, with per-study seeded noise so output is reproducible. Generated with an inline `awk` script, so no downloads are needed.
+Generates small synthetic GWAS summary statistics files (one per study) for testing the `ww-metal` module. All studies share the same markers; every 25th marker carries a true effect (beta 0.3) and the rest are null, with per-study seeded noise so output is reproducible. Generated with an inline Python script (standard library only), so no downloads are needed.
 
 **Inputs**:
 - `num_studies` (Int): Number of synthetic studies (files) to generate (default: 3)
 - `num_markers` (Int): Number of markers per study (default: 500)
 - `cpu_cores` (Int): CPU allocation (default: 1)
 - `memory_gb` (Int): Memory allocation (default: 2)
-- `docker_image` (String): Docker image to use for this task (default: `getwilds/samtools:1.11`)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/python-utils:0.1.0`)
 
 **Outputs**:
 - `gwas_files` (Array[File]): Tab-delimited summary statistics files with columns `MarkerName`, `Allele1`, `Allele2`, `Freq1`, `Beta`, `SE`, `P`, `N`

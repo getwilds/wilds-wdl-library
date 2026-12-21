@@ -2338,42 +2338,48 @@ task generate_metal_gwas_data {
     Int num_markers = 500
     Int cpu_cores = 1
     Int memory_gb = 2
-    String docker_image = "getwilds/samtools:1.11"
+    String docker_image = "getwilds/python-utils:0.1.0"
   }
 
   command <<<
     set -eo pipefail
 
+    cat > generate_gwas.py << 'EOF'
+    import math
+    import random
+    import sys
+
+    num_studies = int(sys.argv[1])
+    num_markers = int(sys.argv[2])
+
     # Every study shares the same markers; every 25th marker carries a true effect
     # of 0.3 and all others are null. Noise is seeded per study so output is reproducible.
-    for study in $(seq 1 ~{num_studies}); do
-      awk -v study="$study" -v n="~{num_markers}" '
-        function abs(x) { return x < 0 ? -x : x }
-        function normal() {
-          return sqrt(-2 * log(1 - rand())) * cos(6.283185307 * rand())
-        }
-        # Two-sided normal p-value, Abramowitz and Stegun 7.1.26 approximation of erfc
-        function pval(z,    x, t, poly) {
-          x = abs(z) / sqrt(2)
-          t = 1 / (1 + 0.3275911 * x)
-          poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))))
-          return poly * exp(-x * x)
-        }
-        BEGIN {
-          srand(study)
-          OFS = "\t"
-          print "MarkerName", "Allele1", "Allele2", "Freq1", "Beta", "SE", "P", "N"
-          samples = 2000 + 500 * study
-          for (i = 1; i <= n; i++) {
-            true_beta = (i % 25 == 0) ? 0.3 : 0
-            freq = 0.1 + 0.8 * rand()
-            se = 1 / sqrt(samples * 2 * freq * (1 - freq))
-            beta = true_beta + se * normal()
-            printf "chr1:%d\tA\tG\t%.4f\t%.5f\t%.5f\t%.4g\t%d\n", i * 1000, freq, beta, se, pval(beta / se), samples
-          }
-        }
-      ' > "study_${study}.txt"
-    done
+    for study in range(1, num_studies + 1):
+        rng = random.Random(study)
+        samples = 2000 + 500 * study
+        with open("study_" + str(study) + ".txt", "w") as out:
+            out.write("MarkerName\tAllele1\tAllele2\tFreq1\tBeta\tSE\tP\tN\n")
+            for i in range(1, num_markers + 1):
+                if i % 25 == 0:
+                    true_beta = 0.3
+                else:
+                    true_beta = 0.0
+                freq = 0.1 + 0.8 * rng.random()
+                se = 1.0 / math.sqrt(samples * 2 * freq * (1 - freq))
+                beta = true_beta + se * rng.gauss(0, 1)
+                z = beta / se
+                p_value = math.erfc(abs(z) / math.sqrt(2))
+                out.write(
+                    "chr1:" + str(i * 1000) + "\tA\tG\t"
+                    + format(freq, ".4f") + "\t"
+                    + format(beta, ".5f") + "\t"
+                    + format(se, ".5f") + "\t"
+                    + format(p_value, ".4g") + "\t"
+                    + str(samples) + "\n"
+                )
+    EOF
+
+    python3 generate_gwas.py ~{num_studies} ~{num_markers}
   >>>
 
   output {
