@@ -2314,6 +2314,85 @@ task generate_test_geodata {
   }
 }
 
+task generate_metal_gwas_data {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Generate small synthetic GWAS summary statistics files (one per study) for testing the ww-metal module"
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+      gwas_files: "Array of tab-delimited summary statistics files (columns: MarkerName, Allele1, Allele2, Freq1, Beta, SE, P, N), one per synthetic study"
+    }
+  }
+
+  parameter_meta {
+    num_studies: "Number of synthetic studies (files) to generate"
+    num_markers: "Number of markers per study"
+    cpu_cores: "Number of CPU cores to use"
+    memory_gb: "Memory allocation in GB"
+    docker_image: "Docker image to use for this task"
+  }
+
+  input {
+    Int num_studies = 3
+    Int num_markers = 500
+    Int cpu_cores = 1
+    Int memory_gb = 2
+    String docker_image = "getwilds/python-utils:0.1.0"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    cat > generate_gwas.py << 'EOF'
+    import math
+    import random
+    import sys
+
+    num_studies = int(sys.argv[1])
+    num_markers = int(sys.argv[2])
+
+    # Every study shares the same markers; every 25th marker carries a true effect
+    # of 0.3 and all others are null. Noise is seeded per study so output is reproducible.
+    for study in range(1, num_studies + 1):
+        rng = random.Random(study)
+        samples = 2000 + 500 * study
+        with open("study_" + str(study) + ".txt", "w") as out:
+            out.write("MarkerName\tAllele1\tAllele2\tFreq1\tBeta\tSE\tP\tN\n")
+            for i in range(1, num_markers + 1):
+                if i % 25 == 0:
+                    true_beta = 0.3
+                else:
+                    true_beta = 0.0
+                freq = 0.1 + 0.8 * rng.random()
+                se = 1.0 / math.sqrt(samples * 2 * freq * (1 - freq))
+                beta = true_beta + se * rng.gauss(0, 1)
+                z = beta / se
+                p_value = math.erfc(abs(z) / math.sqrt(2))
+                out.write(
+                    "chr1:" + str(i * 1000) + "\tA\tG\t"
+                    + format(freq, ".4f") + "\t"
+                    + format(beta, ".5f") + "\t"
+                    + format(se, ".5f") + "\t"
+                    + format(p_value, ".4g") + "\t"
+                    + str(samples) + "\n"
+                )
+    EOF
+
+    python3 generate_gwas.py ~{num_studies} ~{num_markers}
+  >>>
+
+  output {
+    Array[File] gwas_files = glob("study_*.txt")
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
 task download_prscsx_data {
   meta {
     author: "Taylor Firman"

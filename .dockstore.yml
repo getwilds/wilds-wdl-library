@@ -631,6 +631,22 @@ tools:
       branches:
         - main
 
+  - name: ww-metal
+    subclass: WDL
+    primaryDescriptorPath: /modules/ww-metal/ww-metal.wdl
+    readMePath: /modules/ww-metal/README.md
+    authors:
+      - name: Taylor Firman
+        email: tfirman@fredhutch.org
+        role: Research Informatics Data Scientist
+        affiliation: Fred Hutch Cancer Center
+        orcid: 0009-0002-2052-1084
+    topic: WDL module for meta-analysis of GWAS summary statistics using METAL
+    enableAutoDois: true
+    filters:
+      branches:
+        - main
+
   - name: ww-multiqc
     subclass: WDL
     primaryDescriptorPath: /modules/ww-multiqc/ww-multiqc.wdl
