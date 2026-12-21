@@ -21,7 +21,7 @@ Rather than maintaining large static test datasets, `ww-testdata` enables:
 
 This module is part of the [WILDS WDL Library](https://github.com/getwilds/wilds-wdl-library) and contains:
 
-- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `download_jcast_test_data`, `download_pao1_ref`, `download_gwaslab_test_data`
+- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_alphafold3_json`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`,  `generate_metal_gwas_data`, `download_jcast_test_data`, `download_prscsx_data`, `download_pao1_ref`, `download_gwaslab_test_data`
 - **Test workflow**: `testrun.wdl` (demonstration workflow that executes all tasks)
 
 ## Usage
@@ -733,6 +733,32 @@ call colabfold_tasks.colabfold_predict {
 }
 ```
 
+### create_test_alphafold3_json
+
+Creates a minimal AlphaFold 3 input JSON describing a single-chain protein job. Uses the Trp-cage miniprotein, one of the smallest known folding proteins at just 20 amino acid residues.
+
+**Use Case**: AlphaFold 3 takes a JSON job description rather than a FASTA file. This task provides a small, valid input (`dialect: alphafold3`, `version: 4`, one seed, one protein chain) for testing AlphaFold 3 workflows such as `ww-alphafold3`.
+
+**Inputs**:
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 2)
+- `docker_image` (String): Docker image to use for this task (default: `ubuntu:22.04`)
+
+**Outputs**:
+- `test_json` (File): AlphaFold 3 input JSON describing a single-chain protein job (Trp-cage miniprotein, 20 residues)
+
+**Example Usage**:
+```wdl
+call testdata.create_test_alphafold3_json { }
+call alphafold3_tasks.alphafold3_predict {
+  input:
+    input_json = create_test_alphafold3_json.test_json,
+    output_prefix = "test_protein",
+    model_dir = model_dir,
+    db_dir = db_dir
+}
+```
+
 ### create_test_idp_fasta
 
 Creates a minimal multi-sequence protein FASTA file containing four short, well-characterized intrinsically disordered protein (IDP) regions for testing ensemble generation tools.
@@ -885,6 +911,46 @@ call gwaslab_tasks.sumstats_qc {
 }
 ```
 
+### download_prscsx_data
+
+Downloads PRS-CSx test data: the upstream chromosome 22 example GWAS summary statistics (EUR and EAS) and bim file, plus 1000 Genomes EUR and EAS LD reference panels trimmed to chromosome 22.
+
+**Use Case**: PRS-CSx needs multi-population summary statistics, a target bim file, and LD reference panels. The official panels are about 4.5 GB each and only ship as one tarball per population, so this task streams each tarball, keeps only the chromosome 22 block file, and repackages it with the same directory layout.
+
+**Download size warning**: Each panel tarball must be streamed in full to reach chromosome 22, so a run transfers roughly 9 GB (nothing large is stored on disk, but expect several minutes to tens of minutes depending on bandwidth).
+
+**Inputs**:
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 2)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/bcftools:1.19`)
+
+**Outputs**:
+- `eur_sumstats` (File): Example EUR GWAS summary statistics (chromosome 22, 1000 SNPs)
+- `eas_sumstats` (File): Example EAS GWAS summary statistics (chromosome 22, 1000 SNPs)
+- `bim_file` (File): Example target dataset PLINK bim file (chromosome 22, 1000 SNPs)
+- `eur_ref_tarball` (File): EUR 1000 Genomes LD reference panel tarball with chromosome 22 only
+- `eas_ref_tarball` (File): EAS 1000 Genomes LD reference panel tarball with chromosome 22 only
+- `snpinfo_file` (File): 1000 Genomes PRS-CSx SNP information file filtered to chromosome 22
+
+**Data Source**: Example files from https://github.com/getian107/PRScsx (pinned commit `bdf5f30`); LD panels from https://personal.broadinstitute.org/hhuang//public//PRS-CSx/Reference/1KG
+
+**Example Usage**:
+```wdl
+call testdata.download_prscsx_data { }
+
+call prscsx_tasks.prscsx {
+  input:
+    sample_name = "demo_trait",
+    sumstats_files = [download_prscsx_data.eur_sumstats, download_prscsx_data.eas_sumstats],
+    n_gwas = [200000, 100000],
+    populations = ["EUR", "EAS"],
+    bim_file = download_prscsx_data.bim_file,
+    ref_tarballs = [download_prscsx_data.eur_ref_tarball, download_prscsx_data.eas_ref_tarball],
+    snpinfo_file = download_prscsx_data.snpinfo_file,
+    chromosomes = "22"
+}
+```
+
 ### download_glimpse2_truth_vcf
 
 Downloads high-coverage truth genotypes from 1000 Genomes for GLIMPSE2 concordance validation. Uses the same high-coverage phased dataset as the reference panel but extracts only the validation sample.
@@ -938,6 +1004,20 @@ Generates synthetic tile and border points data for testing the `ww-sjl` module 
 **Outputs**:
 - `tile_rds` (File): Synthetic tile RDS file with 5 geographic points across two timezones
 - `border_points_csv` (File): Synthetic border points CSV with matching timezone/latitude entries and sunrise/sunset averages in seconds from midnight
+
+### generate_metal_gwas_data
+
+Generates small synthetic GWAS summary statistics files (one per study) for testing the `ww-metal` module. All studies share the same markers; every 25th marker carries a true effect (beta 0.3) and the rest are null, with per-study seeded noise so output is reproducible. Generated with an inline Python script (standard library only), so no downloads are needed.
+
+**Inputs**:
+- `num_studies` (Int): Number of synthetic studies (files) to generate (default: 3)
+- `num_markers` (Int): Number of markers per study (default: 500)
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 2)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/python-utils:0.1.0`)
+
+**Outputs**:
+- `gwas_files` (Array[File]): Tab-delimited summary statistics files with columns `MarkerName`, `Allele1`, `Allele2`, `Freq1`, `Beta`, `SE`, `P`, `N`
 
 ### download_pao1_ref
 
@@ -1008,10 +1088,12 @@ This module is specifically designed to support other WILDS modules:
 - **ww-diamond**: Protein sequence alignment (uses E. coli proteome from `create_diamond_data`)
 - **ww-pairtree**: Cancer phylogeny reconstruction (uses synthetic daughter-line VCFs from `create_pairtree_vcfs`)
 - **ww-colabfold**: Protein structure prediction (uses Trp-cage miniprotein from `create_test_protein_fasta`)
+- **ww-alphafold3**: Biomolecular structure prediction (uses an AlphaFold 3 input JSON for the Trp-cage miniprotein from `create_test_alphafold3_json`)
 - **ww-annovar**: Variant annotation (uses gnomAD VCF from `download_gnomad_vcf`)
 - **ww-glimpse2**: Genotype imputation (uses genetic maps, reference panels, and GL VCFs from GLIMPSE2 tasks)
 - **ww-consensus**: Consensus variant calling (uses gnomAD VCF from `download_gnomad_vcf`)
 - **ww-sjl / ww-jetlag**: Solar Jetlag tile processing (uses synthetic tile and border points from `generate_sjl_data`)
+- **ww-metal**: GWAS meta-analysis (uses synthetic summary statistics from `generate_metal_gwas_data`)
 - **ww-jcast**: Alternative splicing proteomics (uses rMATS test data from `download_jcast_test_data`)
 - **ww-umi-tools**: UMI-aware deduplication (uses synthetic UMI-tagged BAMs from `inject_synthetic_umis` for zero-config testing)
 - **ww-seurat**: Single-cell RNA-seq analysis (uses 10X filtered H5 matrix from `download_10x_h5_data`)
