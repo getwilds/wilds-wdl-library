@@ -77,9 +77,15 @@ Uses the `gwaslab_plot.py` script.
 
 Converts GWASLab-format summary statistics for one or more populations into tab-delimited tables with the columns `SNP`, `A1`, `A2`, `BETA`, `SE`. This is the input format of [ww-prscsx](../ww-prscsx/) and, read by column name, of [ww-multisusie](../ww-multisusie/). Variants without an ID are dropped.
 
-The two downstream tools differ in how they treat multiple populations, which is controlled by `align_populations`:
-- **`align_populations = false` (default, PRS-CSx):** each population is written independently with its own variants, and duplicate IDs are collapsed to the first occurrence. PRS-CSx matches the `SNP` column against the rsIDs in its LD reference, so keep the default `snp_column` of `rsID` and map the rsID column by setting `rsid_col` in `sumstats_qc`.
-- **`align_populations = true` (MultiSuSiE):** only variants present in every population are kept, in identical order, because MultiSuSiE needs its summary statistics rows to line up with the LD matrices. Variants are matched by chromosome, position, and allele set, and `BETA` is flipped where a population reports the opposite effect allele from the first population, so every output uses the first population's alleles. Variants that appear more than once within a population are excluded. Strand flips are not resolved, so palindromic (A/T or C/G) variants are assumed to be on the same strand in every population. Any ID is acceptable here, so `snp_column = "SNPID"` works without rsIDs.
+We recommend specific parameters if using PRS-CSx or MultiSuSiE downstream.
+
+PRS-CSx:
+- `align_populations = false` (default). Each population is written independently with its own variants, and duplicate IDs are collapsed to the first occurrence.
+- `snp_column = rsID` (default). 
+
+MultiSuSiE:
+- `align_populations = true`. Only variants present in every population are kept, in identical order. Variants are matched by chromosome, position, and allele set, and `BETA` is flipped where a population reports the opposite effect allele from the first population, so every output uses the first population's alleles. Variants that appear more than once within a population are excluded. Strand flips are not resolved, so palindromic (A/T or C/G) variants are assumed to be on the same strand in every population. 
+- `snp_column = SNPID`. 
 
 **Inputs:**
 - `sumstats` (Array[File]): Summary statistics in GWASLab format, one per population, such as the `qc_sumstats` outputs of `sumstats_qc`
