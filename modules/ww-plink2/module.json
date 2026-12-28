@@ -1,0 +1,25 @@
+{
+  "$schema": "https://raw.githubusercontent.com/openwdl/wdl/8199dd7e3f17322e827225d6e6bc886dac139207/modules/schemas/module.schema.json",
+  "name": "ww-plink2",
+  "license": "MIT",
+  "authors": [
+    "Taylor Firman <tfirman@fredhutch.org>"
+  ],
+  "description": "WILDS WDL module for PLINK 2 whole-genome association, clumping, and population genetics analysis",
+  "repository": "https://github.com/getwilds/wilds-wdl-library",
+  "homepage": "https://getwilds.org/",
+  "entrypoint": "ww-plink2.wdl",
+  "readme": "README.md",
+  "tools": [
+    {
+      "name": "plink2",
+      "version": "2.0.0-b.1.6",
+      "license": "GPL-3.0-or-later",
+      "url": "https://www.cog-genomics.org/plink/2.0/",
+      "ids": [
+        "doi:10.1186/s13742-015-0047-8"
+      ]
+    }
+  ],
+  "dependencies": {}
+}

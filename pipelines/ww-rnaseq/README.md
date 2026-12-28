@@ -19,7 +19,7 @@ This pipeline extends the simpler `ww-star-deseq2` pipeline with upstream read Q
 
 ## Pipeline Structure
 
-**Complexity Level: Advanced** (12 steps, 8 distinct modules + 1 pipeline-local task)
+**Complexity Level: Advanced** (12 steps, 8 distinct modules + 2 pipeline-local tasks)
 
 1. **GTF Normalization** (using `ww-gffread` module):
    - Ensures the reference GTF has proper `exon` features for every transcript
@@ -67,6 +67,7 @@ This pipeline extends the simpler `ww-star-deseq2` pipeline with upstream read Q
 11. **MultiQC — Aggregated Reporting** (using `ww-multiqc` module):
     - Collects reports from FastQC, Trim Galore, STAR, and RSeQC
     - Generates a single interactive HTML report summarizing all QC metrics
+    - Each sample's QC files are first bundled into one tarball by the pipeline-local `bundle_qc` task, and `ww-multiqc` extracts the tarballs before scanning. This keeps the number of container bind mounts at one per sample, because MultiQC would otherwise receive about 12 files per sample, which exceeds the bind-mount limit of Apptainer 1.1.6 (used on the Fred Hutch HPC) for larger sample sets
 
 12. **Organize Outputs** (optional, pipeline-local task):
     - Reorganizes all outputs into a clean numbered directory structure with sample-named subdirectories
@@ -84,7 +85,9 @@ This pipeline imports and uses:
 - **ww-bedparse module**: GTF to BED12 conversion (`gtf2bed` task)
 - **ww-rseqc module**: RNA-seq alignment quality control (`run_rseqc` task)
 - **ww-deseq2 module**: Count matrix assembly, differential expression, and compiled results (`combine_count_matrices`, `run_deseq2`, `compile_deseq2_results` tasks)
-- **ww-multiqc module**: Aggregated QC reporting (`run_multiqc` task)
+- **ww-multiqc module**: Aggregated QC reporting (`run_multiqc` task, given per-sample QC tarballs)
+
+Pipeline-local tasks: `bundle_qc` (per-sample QC tarball for MultiQC) and `organize_outputs` (optional output organization).
 
 ## Usage
 
@@ -297,7 +300,7 @@ The test workflow automatically:
 10. Runs RSeQC quality control on aligned BAMs
 11. Combines gene count matrices from all samples
 12. Performs DESeq2 differential expression analysis
-13. Aggregates all QC reports with MultiQC
+13. Bundles each sample's QC files into a tarball and aggregates them with MultiQC
 
 **Test Dataset Details:**
 - Uses 4 samples from SRA (SRR1039508, SRR1039509, SRR1039512, SRR1039513)

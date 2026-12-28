@@ -1,0 +1,25 @@
+{
+  "$schema": "https://raw.githubusercontent.com/openwdl/wdl/8199dd7e3f17322e827225d6e6bc886dac139207/modules/schemas/module.schema.json",
+  "name": "ww-alphafold3",
+  "license": "MIT",
+  "authors": [
+    "Taylor Firman <tfirman@fredhutch.org>"
+  ],
+  "description": "WILDS WDL module for biomolecular structure prediction using AlphaFold 3",
+  "repository": "https://github.com/getwilds/wilds-wdl-library",
+  "homepage": "https://getwilds.org/",
+  "entrypoint": "ww-alphafold3.wdl",
+  "readme": "README.md",
+  "tools": [
+    {
+      "name": "alphafold3",
+      "version": "3.0.5",
+      "license": "Apache-2.0",
+      "url": "https://github.com/google-deepmind/alphafold3",
+      "ids": [
+        "doi:10.1038/s41586-024-07487-w"
+      ]
+    }
+  ],
+  "dependencies": {}
+}
