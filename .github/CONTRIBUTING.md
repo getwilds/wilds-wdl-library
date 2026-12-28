@@ -270,19 +270,15 @@ miniwdl check testrun.wdl
 
 # Linting with sprocket (ignoring things we don't care about)
 sprocket lint \
-  -e TodoComment \
-  -e ContainerUri \
-  -e TrailingComma \
-  -e CommentWhitespace \
-  -e UnusedInput \
+  --off FlaggedComment \
+  --off ContainerUri \
+  --off UnusedInput \
   ww-toolname.wdl
 
 sprocket lint \
-  -e TodoComment \
-  -e ContainerUri \
-  -e TrailingComma \
-  -e CommentWhitespace \
-  -e UnusedInput \
+  --off FlaggedComment \
+  --off ContainerUri \
+  --off UnusedInput \
   testrun.wdl
 
 # Test running (use testrun.wdl for execution tests)
