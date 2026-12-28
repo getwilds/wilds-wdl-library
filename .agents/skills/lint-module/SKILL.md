@@ -42,7 +42,7 @@ For each lint error:
 - ContainerUri
 - UnusedInput
 - BashSetSyntax
-- ShellSplitting, ShellCheck, DeprecatedInputKeyword, DeprecatedPlaceholder, DeprecatedRuntimeSection, NamingConvention (temporarily disabled pending a lint cleanup PR)
+- ShellSplitting, ShellCheck, DeprecatedInputKeyword, DeprecatedPlaceholder, DeprecatedRuntimeSection, NamingConvention, HostPathLiterals (temporarily disabled pending a lint cleanup PR)
 
 ### 4. Report Results
 

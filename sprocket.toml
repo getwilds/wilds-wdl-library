@@ -14,6 +14,7 @@ disable = [
     'DeprecatedPlaceholder',
     'DeprecatedRuntimeSection',
     'NamingConvention',
+    'HostPathLiterals',
 ]
 
 [doc]
