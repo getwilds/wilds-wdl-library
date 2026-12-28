@@ -13,7 +13,7 @@
   "dependencies": {
     "ww_pairtree": {
       "git": "https://github.com/getwilds/wilds-wdl-library",
-      "branch": "add-pairtree-module",
+      "branch": "main",
       "path": "modules/ww-pairtree"
     }
   }

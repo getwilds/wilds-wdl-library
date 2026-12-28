@@ -11,6 +11,9 @@
   "homepage": "https://getwilds.org/",
   "entrypoint": "ww-deseq2.wdl",
   "readme": "README.md",
+  "exclude": [
+    "testrun.wdl"
+  ],
   "tools": [
     {
       "name": "deseq2",
