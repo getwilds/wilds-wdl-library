@@ -24,7 +24,7 @@ This module is part of the [WILDS WDL Library](https://github.com/getwilds/wilds
 Runs MultiQC to aggregate QC reports from multiple bioinformatics tools into a single HTML report.
 
 **Inputs:**
-- `input_files` (Array[File]): Array of files to scan for QC metrics (e.g., FastQC zips, alignment logs, etc.)
+- `input_files` (Array[File]): Array of files to scan for QC metrics (e.g., FastQC zips, alignment logs, etc.). Any `.tar.gz` or `.tgz` file is extracted before scanning, so many QC files can be bundled into a single input (see below)
 - `report_title` (String, default="MultiQC Report"): Title displayed at the top of the report
 - `output_prefix` (String, default="multiqc"): Prefix for the output report filename
 - `extra_args` (String, default=""): Additional command-line arguments to pass to MultiQC
@@ -80,6 +80,18 @@ call multiqc_tasks.run_multiqc {
     extra_args = "--cl-config 'max_table_rows: 500'"
 }
 ```
+
+**Bundling QC files into tarballs:**
+
+Each `File` in `input_files` is mounted into the task container as its own bind mount. Some container runtimes fail when a task has too many (for example, Apptainer 1.1.6 on the Fred Hutch HPC under Sprocket fails with `FATAL: aborting failed to close file descriptor: bad file descriptor` at roughly 60 or more binds). To avoid this with many samples, bundle each sample's QC files into one `.tar.gz` upstream and pass the tarballs instead. Tarballs are extracted into the scan directory, so their contents must be at the top level or in subdirectories, and file names should be unique across samples:
+```wdl
+call multiqc_tasks.run_multiqc {
+  input:
+    input_files = per_sample_qc_tarballs,  # Array[File] of .tar.gz files
+    report_title = "Large Cohort QC Summary"
+}
+```
+Plain files and tarballs can be mixed in the same array. See the `bundle_qc` task in the `ww-rnaseq` pipeline for an example.
 
 ### Integration Examples
 
