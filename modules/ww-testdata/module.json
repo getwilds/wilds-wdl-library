@@ -12,5 +12,8 @@
   "homepage": "https://getwilds.org/",
   "entrypoint": "ww-testdata.wdl",
   "readme": "README.md",
+  "exclude": [
+    "testrun.wdl"
+  ],
   "dependencies": {}
 }

@@ -161,7 +161,7 @@ Every module and pipeline in this library ships a `module.json` manifest, an ear
 
 WILDS-specific conventions on top of the spec:
 
-- **Add a `module.json` for every new module and pipeline.** No executor consumes it at runtime yet, but please add one anyway to keep the library consistent. Use an existing module's `module.json` as a template.
+- **Add a `module.json` for every new module and pipeline.** No executor consumes it at runtime yet, but please add one anyway to keep the library consistent. Copy [`modules/ww-template/module.json`](https://github.com/getwilds/wilds-wdl-library/blob/main/modules/ww-template/module.json) as a starting point.
 - **CI validates structure**, not content: `make lint_module_json` (see `.github/scripts/validate_module_json.py`) checks any `module.json` it finds against the spec's required fields and shapes.
 - **This repo's own `license` is always `"MIT"`.** Per-tool licenses in `tools[]` must use current [SPDX identifiers](https://spdx.org/licenses/); the parser rejects deprecated forms (e.g. `GPL-3.0-only`, not `GPL-3.0`).
 - **For a tool with a nonstandard license**, use an SPDX `LicenseRef-` placeholder (e.g. `"LicenseRef-VarScan-NonCommercial"`) and flag it for reviewer attention in your PR description, since there is no real SPDX identifier for these.

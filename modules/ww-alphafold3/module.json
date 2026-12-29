@@ -10,6 +10,9 @@
   "homepage": "https://getwilds.org/",
   "entrypoint": "ww-alphafold3.wdl",
   "readme": "README.md",
+  "exclude": [
+    "testrun_hpc.wdl"
+  ],
   "tools": [
     {
       "name": "alphafold3",
