@@ -312,6 +312,15 @@ make run_sprocket TYPE=modules
 make run_sprocket NAME=ww-toolname TARGET=hpc
 ```
 
+**Running pipelines directly with Sprocket 0.35.0+:** a pipeline's `module.json` lists its module dependencies, which Sprocket verifies by signature. The first time it resolves them it asks you to trust the WILDS signing key, and `sprocket run` cannot be told to accept it non-interactively. `make run_sprocket` handles this for pipelines automatically. If you call `sprocket run` yourself in a script or CI, lock first:
+
+```bash
+sprocket dev module lock --trust-mode tofu --manifest-path pipelines/ww-pipeline-name
+sprocket run pipelines/ww-pipeline-name/testrun.wdl
+```
+
+`--trust-mode tofu` trusts a signer the first time it is seen and still refuses later signer changes. Modules have no dependencies, so they do not need this.
+
 The Makefile automatically handles:
 - Proper entrypoint naming for sprocket (`{module}_example`)
 - Module discovery and validation

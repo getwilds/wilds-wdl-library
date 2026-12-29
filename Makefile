@@ -203,6 +203,14 @@ run_sprocket: check_sprocket check_name ## Run sprocket on testrun WDLs (use NAM
 		if [ -z "$$wdl" ]; then continue; fi; \
 		name=$$(basename $$dir); \
 		echo "... Running $$name ($$wdl)"; \
+		if [ "$$(dirname "$$dir")" = "pipelines" ] && [ -f "$$dir/module.json" ]; then \
+			echo "... Locking module dependencies for $$name"; \
+			if ! sprocket dev module lock --trust-mode tofu --manifest-path "$$dir"; then \
+				failed="$$failed $$name"; \
+				echo "... FAILED: $$name (dependency lock)"; \
+				continue; \
+			fi; \
+		fi; \
 		attempt=1; passed=0; \
 		while [ $$attempt -le $$max_attempts ]; do \
 			if [ $$attempt -gt 1 ]; then echo "[retry] Attempt $$attempt/$$max_attempts for $$name"; fi; \
