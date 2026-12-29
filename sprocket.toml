@@ -24,3 +24,6 @@ github_url = "https://github.com/getwilds/wilds-wdl-library"
 
 [doc.extra_html]
 head = ".github/assets/analytics.html"
+
+[modules]
+trust_mode = "tofu"
