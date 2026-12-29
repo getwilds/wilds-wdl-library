@@ -1,0 +1,26 @@
+{
+  "$schema": "https://raw.githubusercontent.com/openwdl/wdl/8199dd7e3f17322e827225d6e6bc886dac139207/modules/schemas/module.schema.json",
+  "name": "ww-template",
+  "license": "MIT",
+  "authors": [
+    "Your Name <your.email@fredhutch.org>"
+  ],
+  "description": "Template WILDS WDL module showing the standard layout and conventions; replace with a one-line summary of what your module does",
+  "repository": "https://github.com/getwilds/wilds-wdl-library",
+  "homepage": "https://getwilds.org/",
+  "entrypoint": "ww-template.wdl",
+  "readme": "README.md",
+  "exclude": [
+    "testrun.wdl"
+  ],
+  "tools": [
+    {
+      "name": "toolname",
+      "version": "0.0.0",
+      "license": "MIT",
+      "url": "https://example.com/toolname",
+      "ids": []
+    }
+  ],
+  "dependencies": {}
+}

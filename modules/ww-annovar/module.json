@@ -10,5 +10,8 @@
   "homepage": "https://getwilds.org/",
   "entrypoint": "ww-annovar.wdl",
   "readme": "README.md",
+  "exclude": [
+    "testrun.wdl"
+  ],
   "dependencies": {}
 }

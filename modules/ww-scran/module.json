@@ -10,6 +10,9 @@
   "homepage": "https://getwilds.org/",
   "entrypoint": "ww-scran.wdl",
   "readme": "README.md",
+  "exclude": [
+    "testrun.wdl"
+  ],
   "tools": [
     {
       "name": "scran",

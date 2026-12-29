@@ -13,6 +13,9 @@
   "homepage": "https://getwilds.org/",
   "entrypoint": "ww-geolink.wdl",
   "readme": "README.md",
+  "exclude": [
+    "testrun.wdl"
+  ],
   "tools": [
     {
       "name": "terra",

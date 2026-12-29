@@ -11,6 +11,9 @@
   "homepage": "https://getwilds.org/",
   "entrypoint": "ww-samtools.wdl",
   "readme": "README.md",
+  "exclude": [
+    "testrun.wdl"
+  ],
   "tools": [
     {
       "name": "samtools",
