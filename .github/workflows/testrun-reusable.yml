@@ -162,11 +162,6 @@ jobs:
       run: |
         cargo-binstall sprocket --version 0.35.0 -y
     -
-      name: Lock and trust module dependencies
-      if: inputs.item_type == 'pipelines'
-      run: |
-        sprocket dev module lock --trust-mode tofu --manifest-path "pipelines/${{ matrix.item }}"
-    -
       name: Run workflow with Sprocket
       run: |
         item_dir="${{ inputs.item_type }}/${{ matrix.item }}"
