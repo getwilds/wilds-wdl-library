@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "dependencies": {
+    "ww_bedparse": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-bedparse"
+      },
+      "checksum": "sha256:a83b91afaf7d217cc77f6acb82b25bd77f0e5610afd3d3b5ff1b91eb22a9833f",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_deseq2": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-deseq2"
+      },
+      "checksum": "sha256:cee1284ba59a7a3c2698c068a2fa549852c44b35ad81783979915359a4969157",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_fastqc": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-fastqc"
+      },
+      "checksum": "sha256:39b1c20c0424a5c4cd8ceaa9899a4fc458b1e37c907472713f9305bdfe7f2bc8",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_gffread": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-gffread"
+      },
+      "checksum": "sha256:183f46b3b98d14d2a211edc1733ab1d9971a1cd240a9cd158d4dd31e441fc760",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_multiqc": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-multiqc"
+      },
+      "checksum": "sha256:6245b549b2c3639662195231da7df6897467b9bb0052fc76c6a67698ec07f631",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_rseqc": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-rseqc"
+      },
+      "checksum": "sha256:c58cb464678db51f0d64022f7020799dd99863dae62b06439ce62d6485a22b29",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_star": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-star"
+      },
+      "checksum": "sha256:0bbee7ae37deb901c87abe3040c22793ca8c5bc816ec63d4f32b8544eecf192b",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_trimgalore": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-trimgalore"
+      },
+      "checksum": "sha256:626d1e8c1c32220d3831a2229463d6fd810d5062031180e06c26ef52ecdc2016",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    }
+  }
+}

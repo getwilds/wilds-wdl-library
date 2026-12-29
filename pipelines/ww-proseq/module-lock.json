@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "dependencies": {
+    "ww_bowtie2": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-bowtie2"
+      },
+      "checksum": "sha256:9e22bf57c1ad103de8be3d506b1b6e36386bddcc466c6cc5d7ca469df154c647",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_deeptools": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-deeptools"
+      },
+      "checksum": "sha256:3e894031323e98effd2cd0d74e7e7bab22281a36823a0f3173901f244af19f9f",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_fastp": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-fastp"
+      },
+      "checksum": "sha256:fa16ba89a7cd7363ac6ce29ca19ca1a1f1f6420b117f4c43480453b185fb6bdb",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_multiqc": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-multiqc"
+      },
+      "checksum": "sha256:6245b549b2c3639662195231da7df6897467b9bb0052fc76c6a67698ec07f631",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_samtools": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-samtools"
+      },
+      "checksum": "sha256:dd915de52a15afc804dd1c9ca5e5ddc5d505f5c7f86af45388aca4fddc0a30e2",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_umi_tools": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-umi-tools"
+      },
+      "checksum": "sha256:428b7780d41a3efebab209b6b4ef313b1b6746d8779248eb4e61c5d462b41165",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    }
+  }
+}

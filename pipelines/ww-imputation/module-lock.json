@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "dependencies": {
+    "ww_bcftools": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-bcftools"
+      },
+      "checksum": "sha256:e11668bf7fe1afe4f8f146654d7605ca8649c1d628ca9f570a62cf87941e3f02",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_glimpse2": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-glimpse2"
+      },
+      "checksum": "sha256:3cff76a2cbc893606cc7c25ee1826373ddf6327c85a4b4d37b2a05e91884acf4",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "dependencies": {
+    "ww_gatk": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-gatk"
+      },
+      "checksum": "sha256:632bcbf1c2e7f3871ea65d718901b6e98f65713dc26e2cab16fa6ec2c6f33559",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_samtools": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-samtools"
+      },
+      "checksum": "sha256:dd915de52a15afc804dd1c9ca5e5ddc5d505f5c7f86af45388aca4fddc0a30e2",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    }
+  }
+}
