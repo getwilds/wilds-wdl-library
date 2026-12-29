@@ -8,9 +8,9 @@ between two given git refs, so CI doesn't spend time re-invoking `sprocket
 dev module sign` on every module on every push. Pass --all to sign every
 module/pipeline with a module.json regardless of what changed.
 
-Requires a `sprocket` build with `dev module sign` (not yet in a released
-Sprocket version as of this writing; see .github/workflows/sign-modules.yml
-for which branch/commit CI installs).
+Requires Sprocket 0.35.0 or later (`dev module sign`). Sign and verify with
+the same Sprocket version, since `exclude` handling affects the content hash;
+see .github/workflows/sign-modules.yml for the version CI installs.
 """
 
 import argparse

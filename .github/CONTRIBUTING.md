@@ -171,7 +171,7 @@ WILDS-specific conventions on top of the spec:
 
 Every module and pipeline with a `module.json` also carries a `module.sig`, an Ed25519 signature over the module's deterministic content hash, produced by `sprocket dev module sign`. This lets a consumer verify that a module's files (WDL, README, scripts, everything except `module.json`'s own `module.sig`/`module-lock.json`) haven't been tampered with since WILDS published them.
 
-**These signatures aren't usable yet.** `sprocket dev module sign`/`sprocket dev module verify` are not in any released Sprocket version; we're adding `module.sig` files now, ahead of that tooling shipping, so the library is ready once it does. There's nothing to check or verify against these signatures today.
+**Signatures are checked by Sprocket.** `sprocket dev module sign`/`sprocket dev module verify` ship in Sprocket 0.35.0, and Sprocket verifies a dependency's `module.sig` when it resolves a module import, so a stale signature makes a pipeline run fail. You can check one locally with `sprocket dev module verify signature --manifest-path modules/ww-toolname`.
 
 A few things to know:
 
@@ -179,7 +179,7 @@ A few things to know:
 - **CI pushes those updated `module.sig` files using a GitHub App token, not the default `GITHUB_TOKEN`**, since branch protection on `main` requires a PR and only the App is permitted to bypass that for this automated commit.
 - **Any change to a module's directory invalidates its old signature**, not just WDL edits: a README tweak, a fixed typo, a new test fixture, anything under `modules/ww-toolname/` or `pipelines/ww-pipeline-name/` changes the content hash CI signs.
 - **Ed25519 signatures are deterministic**: signing the same content with the same key always produces the same signature bytes. If `module.sig` changes with no apparent change to the module's content, the key used to sign it changed instead (e.g. after rotating the signing key).
-- **The signing key is a standard Ed25519 SSH key** (the kind `ssh-keygen -t ed25519` produces), in OpenSSH format. `sprocket dev module sign` and `sprocket dev module verify` are not yet in a released Sprocket version; see the pinned commit in `.github/workflows/sign-modules.yml` for what CI currently installs.
+- **The signing key is a standard Ed25519 SSH key** (the kind `ssh-keygen -t ed25519` produces), in OpenSSH format. Sign and verify with the same Sprocket version, since the content hash depends on it; see the version pinned in `.github/workflows/sign-modules.yml`.
 
 ## Pipeline Development Guidelines
 
