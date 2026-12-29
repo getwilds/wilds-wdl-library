@@ -312,14 +312,13 @@ make run_sprocket TYPE=modules
 make run_sprocket NAME=ww-toolname TARGET=hpc
 ```
 
-**Running pipelines directly with Sprocket 0.35.0+:** a pipeline's `module.json` lists its module dependencies, which Sprocket verifies by signature. The first time it resolves them it needs you to trust the WILDS signing key, and `sprocket run` neither prompts for that nor accepts a setting for it; it just errors. `make run_sprocket` handles this for pipelines automatically. If you call `sprocket run` yourself, lock first:
+**Pipeline lockfiles (Sprocket 0.35.0+):** a pipeline's `module.json` lists its module dependencies, which Sprocket verifies by signature. Each pipeline commits a `module-lock.json` that records the WILDS signing key as trusted, because `sprocket run` cannot accept a new signer on its own. When you add a pipeline, generate its lockfile and commit it:
 
 ```bash
 sprocket dev module lock --trust-mode tofu --manifest-path pipelines/ww-pipeline-name
-sprocket run pipelines/ww-pipeline-name/testrun.wdl
 ```
 
-`--trust-mode tofu` trusts a signer the first time it is seen and still refuses later signer changes. Modules have no dependencies, so they do not need this.
+`--trust-mode tofu` trusts a signer the first time it is seen and still refuses later signer changes. Modules have no dependencies, so they do not need a lockfile.
 
 The Makefile automatically handles:
 - Proper entrypoint naming for sprocket (`{module}_example`)

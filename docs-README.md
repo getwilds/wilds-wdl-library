@@ -89,11 +89,8 @@ sprocket run testrun.wdl
 
 # Run a pipeline (modify inputs.json as necessary)
 cd ../../pipelines/ww-sra-star
-sprocket dev module lock --trust-mode tofu
 sprocket run ww-sra-star.wdl @inputs.json
 ```
-
-A single downloaded pipeline WDL (the first option above) has no module manifest next to it, so it does not need the `lock` step.
 
 ---
 
