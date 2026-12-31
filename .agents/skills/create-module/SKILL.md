@@ -29,6 +29,7 @@ Read the canonical template files to match their exact format:
 - `modules/ww-template/ww-template.wdl`
 - `modules/ww-template/testrun.wdl`
 - `modules/ww-template/README.md`
+- `modules/ww-template/module.json`
 
 Also review `modules/ww-testdata/ww-testdata.wdl` to see what test data is available (FASTQ, BAM, CRAM, VCF, reference genome, etc.) and pick appropriate test data for this tool.
 
@@ -75,7 +76,7 @@ Create four files in `modules/ww-$ARGUMENTS/`:
 - Include: badges, overview, module structure, available tasks (with inputs/outputs), usage examples, testing instructions, Docker container info, citations, parameters/resources
 
 #### `module.json`
-- Use an existing module's `module.json` as a template (e.g. `modules/ww-bwa/module.json`) rather than writing one from scratch. Field definitions come from the upstream spec linked in `.github/CONTRIBUTING.md`; don't rely on your own summary of that spec, since it has changed before.
+- Copy `modules/ww-template/module.json` rather than writing one from scratch (see `modules/ww-bwa/module.json` for a filled-in example), and list the module's `testrun*.wdl` files in `exclude`. Field definitions come from the upstream spec linked in `.github/CONTRIBUTING.md`; don't rely on your own summary of that spec, since it has changed before.
 - `name` is the module directory name, `license` is `"MIT"` (this repo's own license, not the wrapped tool's)
 - Omit the top-level `version` field entirely
 - Add one `tools[]` entry for the wrapped tool: `name`, `version` (matching the pinned Docker tag), and `license` (current SPDX identifier, e.g. `GPL-3.0-only`). Use `url` for the tool's homepage/repo and `ids` for identifiers as CURIE strings (e.g. `["doi:10.1093/bioinformatics/btp324"]`) if you have a real one; don't fabricate one. Never use `homepage` or `doi` fields directly on a `tools[]` entry.

@@ -74,6 +74,8 @@ workflow testdata_example {
 
   call ww_testdata.create_test_protein_fasta { }
 
+  call ww_testdata.create_test_alphafold3_json { }
+
   call ww_testdata.download_glimpse2_genetic_map { }
 
   call ww_testdata.download_glimpse2_reference_panel { }
@@ -105,10 +107,10 @@ workflow testdata_example {
 
   call ww_testdata.download_10x_h5_data { }
 
+  call ww_testdata.generate_multisusie_data { }
+
   # Download PRS-CSx example data (streams ~9 GB of LD panels to extract chr22)
   call ww_testdata.download_prscsx_data { }
-  
-  call ww_testdata.generate_multisusie_data { }
 
   call ww_testdata.convert_sumstats_to_gwaslab { input:
       sumstats = [download_prscsx_data.eur_sumstats, download_prscsx_data.eas_sumstats],
@@ -160,6 +162,7 @@ workflow testdata_example {
     pairtree_sampleA_vcf = create_pairtree_vcfs.sampleA_vcf,
     pairtree_sampleB_vcf = create_pairtree_vcfs.sampleB_vcf,
     test_protein_fasta = create_test_protein_fasta.test_fasta,
+    test_alphafold3_json = create_test_alphafold3_json.test_json,
     glimpse2_genetic_map = download_glimpse2_genetic_map.genetic_map,
     glimpse2_reference_vcf = download_glimpse2_reference_panel.reference_vcf,
     glimpse2_reference_vcf_index = download_glimpse2_reference_panel.reference_vcf_index,
@@ -185,14 +188,14 @@ workflow testdata_example {
     merged_demo_fasta_index = merge_fastas_with_prefix.merged_fasta_index,
     rrna_fasta = download_rrna_reference.fasta,
     h5_matrix = download_10x_h5_data.h5_matrix,
+    multisusie_sumstats = generate_multisusie_data.sumstats,
+    multisusie_ld_matrices = generate_multisusie_data.ld_matrices,
     prscsx_eur_sumstats = download_prscsx_data.eur_sumstats,
     prscsx_eas_sumstats = download_prscsx_data.eas_sumstats,
     prscsx_bim_file = download_prscsx_data.bim_file,
     prscsx_eur_ref_tarball = download_prscsx_data.eur_ref_tarball,
     prscsx_eas_ref_tarball = download_prscsx_data.eas_ref_tarball,
-    prscsx_snpinfo_file = download_prscsx_data.snpinfo_file,
-    multisusie_sumstats = generate_multisusie_data.sumstats,
-    multisusie_ld_matrices = generate_multisusie_data.ld_matrices
+    prscsx_snpinfo_file = download_prscsx_data.snpinfo_file
   }
 
   output {
@@ -255,6 +258,8 @@ workflow testdata_example {
     File pairtree_sampleB_vcf = create_pairtree_vcfs.sampleB_vcf
     # Output from test protein FASTA creation
     File test_protein_fasta = create_test_protein_fasta.test_fasta
+    # Output from AlphaFold 3 test input JSON creation
+    File test_alphafold3_json = create_test_alphafold3_json.test_json
     # Outputs from GLIMPSE2 test data downloads
     File glimpse2_genetic_map = download_glimpse2_genetic_map.genetic_map
     File glimpse2_reference_vcf = download_glimpse2_reference_panel.reference_vcf
@@ -288,6 +293,10 @@ workflow testdata_example {
     File rrna_fasta = download_rrna_reference.fasta
     # Output from 10X H5 data download
     File tenx_h5_matrix = download_10x_h5_data.h5_matrix
+    # Outputs from MultiSuSiE synthetic data generation
+    Array[String] multisusie_population_names = generate_multisusie_data.population_names
+    Array[File] multisusie_sumstats = generate_multisusie_data.sumstats
+    Array[File] multisusie_ld_matrices = generate_multisusie_data.ld_matrices
     # Outputs from PRS-CSx test data download
     File prscsx_eur_sumstats = download_prscsx_data.eur_sumstats
     File prscsx_eas_sumstats = download_prscsx_data.eas_sumstats
@@ -295,10 +304,6 @@ workflow testdata_example {
     File prscsx_eur_ref_tarball = download_prscsx_data.eur_ref_tarball
     File prscsx_eas_ref_tarball = download_prscsx_data.eas_ref_tarball
     File prscsx_snpinfo_file = download_prscsx_data.snpinfo_file
-    # Outputs from MultiSuSiE synthetic data generation
-    Array[String] multisusie_population_names = generate_multisusie_data.population_names
-    Array[File] multisusie_sumstats = generate_multisusie_data.sumstats
-    Array[File] multisusie_ld_matrices = generate_multisusie_data.ld_matrices
     Array[File] gwaslab_converted_sumstats = convert_sumstats_to_gwaslab.gwaslab_sumstats
     # Validation report summarizing all outputs
     File validation_report = validate_outputs.report
@@ -358,6 +363,7 @@ task validate_outputs {
     pairtree_sampleA_vcf: "Pairtree synthetic daughter-line-A VCF to validate"
     pairtree_sampleB_vcf: "Pairtree synthetic daughter-line-B VCF to validate"
     test_protein_fasta: "Test protein FASTA file for structure prediction to validate"
+    test_alphafold3_json: "Test AlphaFold 3 input JSON file to validate"
     glimpse2_genetic_map: "GLIMPSE2 genetic map file to validate"
     glimpse2_reference_vcf: "GLIMPSE2 reference panel BCF file to validate"
     glimpse2_reference_vcf_index: "GLIMPSE2 reference panel BCF index to validate"
@@ -383,14 +389,14 @@ task validate_outputs {
     merged_demo_fasta_index: "Index for the merged FASTA to validate"
     rrna_fasta: "Human 45S rRNA precursor FASTA from download_rrna_reference to validate"
     h5_matrix: "10X filtered feature-barcode matrix H5 file from download_10x_h5_data to validate"
+    multisusie_sumstats: "Array of per-population summary statistics files from generate_multisusie_data to validate"
+    multisusie_ld_matrices: "Array of per-population LD matrix files from generate_multisusie_data to validate"
     prscsx_eur_sumstats: "PRS-CSx EUR example summary statistics to validate"
     prscsx_eas_sumstats: "PRS-CSx EAS example summary statistics to validate"
     prscsx_bim_file: "PRS-CSx example bim file to validate"
     prscsx_eur_ref_tarball: "PRS-CSx EUR chr22 LD reference tarball to validate"
     prscsx_eas_ref_tarball: "PRS-CSx EAS chr22 LD reference tarball to validate"
     prscsx_snpinfo_file: "PRS-CSx chr22 SNP information file to validate"
-    multisusie_sumstats: "Array of per-population summary statistics files from generate_multisusie_data to validate"
-    multisusie_ld_matrices: "Array of per-population LD matrix files from generate_multisusie_data to validate"
     cpu_cores: "Number of CPU cores to use for validation"
     memory_gb: "Memory allocation in GB for the task"
   }
@@ -440,6 +446,7 @@ task validate_outputs {
     File pairtree_sampleA_vcf
     File pairtree_sampleB_vcf
     File test_protein_fasta
+    File test_alphafold3_json
     File glimpse2_genetic_map
     File glimpse2_reference_vcf
     File glimpse2_reference_vcf_index
@@ -465,14 +472,14 @@ task validate_outputs {
     File merged_demo_fasta_index
     File rrna_fasta
     File h5_matrix
+    Array[File] multisusie_sumstats
+    Array[File] multisusie_ld_matrices
     File prscsx_eur_sumstats
     File prscsx_eas_sumstats
     File prscsx_bim_file
     File prscsx_eur_ref_tarball
     File prscsx_eas_ref_tarball
     File prscsx_snpinfo_file
-    Array[File] multisusie_sumstats
-    Array[File] multisusie_ld_matrices
     Int cpu_cores = 1
     Int memory_gb = 2
   }
@@ -550,6 +557,7 @@ task validate_outputs {
     validate_file "~{pairtree_sampleA_vcf}" "Pairtree synthetic daughter-line-A VCF" || validation_passed=false
     validate_file "~{pairtree_sampleB_vcf}" "Pairtree synthetic daughter-line-B VCF" || validation_passed=false
     validate_file "~{test_protein_fasta}" "Test protein FASTA" || validation_passed=false
+    validate_file "~{test_alphafold3_json}" "Test AlphaFold 3 input JSON" || validation_passed=false
     validate_file "~{glimpse2_genetic_map}" "GLIMPSE2 genetic map" || validation_passed=false
     validate_file "~{glimpse2_reference_vcf}" "GLIMPSE2 reference panel BCF" || validation_passed=false
     validate_file "~{glimpse2_reference_vcf_index}" "GLIMPSE2 reference panel BCF index" || validation_passed=false

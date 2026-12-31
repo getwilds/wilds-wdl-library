@@ -203,6 +203,20 @@ workflow rnaseq {
         bam_index = step04_star_align.bai,
         ref_bed = gtf2bed.bed_file
     }
+
+    # Bundle this sample's QC files into one tarball so MultiQC needs only one
+    # container bind mount per sample (Apptainer 1.1.6 fails at high bind counts)
+    call bundle_qc as step05b_bundle_qc { input:
+        sample_name = sample_name,
+        qc_files = flatten([
+          step01_pretrim_fastqc.html_reports,
+          step01_pretrim_fastqc.zip_reports,
+          [step02_trimgalore.r1_report, step02_trimgalore.r2_report],
+          step03_posttrim_fastqc.html_reports,
+          step03_posttrim_fastqc.zip_reports,
+          [step04_star_align.log_final, step05_rseqc.rseqc_summary]
+        ])
+    }
   }
 
   # Step 6: DESeq2 count matrix assembly and differential expression
@@ -231,16 +245,7 @@ workflow rnaseq {
 
   # Step 9: MultiQC aggregation of all QC reports
   call multiqc_tasks.run_multiqc as step09_multiqc { input:
-      input_files = flatten([
-        flatten(step01_pretrim_fastqc.html_reports),
-        flatten(step01_pretrim_fastqc.zip_reports),
-        step02_trimgalore.r1_report,
-        step02_trimgalore.r2_report,
-        flatten(step03_posttrim_fastqc.html_reports),
-        flatten(step03_posttrim_fastqc.zip_reports),
-        step04_star_align.log_final,
-        step05_rseqc.rseqc_summary
-      ]),
+      input_files = step05b_bundle_qc.qc_tar,
       report_title = "RNA-seq Pipeline QC Report"
   }
 
@@ -309,6 +314,54 @@ workflow rnaseq {
     File multiqc_report = step09_multiqc.html_report
     File multiqc_data = step09_multiqc.data_dir
     File? organized_results = step10_organize_outputs.results_tar
+  }
+}
+
+task bundle_qc {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Bundle one sample's QC files into a single tarball for MultiQC, reducing container bind mounts"
+    outputs: {
+        qc_tar: "Tarball containing all of the sample's QC files at the top level"
+    }
+  }
+
+  parameter_meta {
+    sample_name: "Sample name used to name the output tarball"
+    qc_files: "QC files for this sample (FastQC, Trim Galore, STAR, RSeQC)"
+    memory_gb: "Memory allocated for the task in GB"
+    cpu_cores: "Number of CPU cores allocated for the task"
+  }
+
+  input {
+    String sample_name
+    Array[File] qc_files
+    Int memory_gb = 1
+    Int cpu_cores = 1
+  }
+
+  command <<<
+    set -eo pipefail
+
+    mkdir -p qc_bundle
+    for f in ~{sep=" " qc_files}; do
+      cp "${f}" qc_bundle/
+    done
+
+    tar -czf "~{sample_name}_qc.tar.gz" -C qc_bundle .
+
+    rm -rf qc_bundle
+  >>>
+
+  output {
+    File qc_tar = "~{sample_name}_qc.tar.gz"
+  }
+
+  runtime {
+    docker: "ubuntu:24.04"
+    memory: "~{memory_gb} GB"
+    cpu: cpu_cores
   }
 }
 

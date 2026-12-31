@@ -10,6 +10,9 @@
   "homepage": "https://getwilds.org/",
   "entrypoint": "ww-seurat.wdl",
   "readme": "README.md",
+  "exclude": [
+    "testrun.wdl"
+  ],
   "tools": [
     {
       "name": "seurat",

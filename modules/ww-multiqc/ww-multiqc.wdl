@@ -51,10 +51,19 @@ task run_multiqc {
   command <<<
     set -eo pipefail
 
-    # Stage all input files into a single directory for MultiQC to scan
+    # Stage all input files into a single directory for MultiQC to scan.
+    # Tarballs (.tar.gz/.tgz) are extracted so callers can bundle many QC files
+    # into one input, which keeps the number of container bind mounts low.
     mkdir -p qc_inputs
     for f in ~{sep=' ' input_files}; do
-      ln -s "${f}" qc_inputs/
+      case "${f}" in
+        *.tar.gz|*.tgz)
+          tar -xzf "${f}" -C qc_inputs
+          ;;
+        *)
+          ln -s "${f}" qc_inputs/
+          ;;
+      esac
     done
 
     # Run MultiQC on the staged directory

@@ -1550,6 +1550,62 @@ FASTA
   }
 }
 
+task create_test_alphafold3_json {
+  meta {
+    author: "WILDS Team"
+    email: "wilds@fredhutch.org"
+    description: "Create a minimal AlphaFold 3 input JSON containing a short peptide for testing structure prediction"
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        test_json: "AlphaFold 3 input JSON describing a single-chain protein job (Trp-cage miniprotein, 20 residues)"
+    }
+  }
+
+  parameter_meta {
+    cpu_cores: "Number of CPU cores to use"
+    memory_gb: "Memory allocation in GB for the task"
+    docker_image: "Docker image to use for this task"
+  }
+
+  input {
+    Int cpu_cores = 1
+    Int memory_gb = 2
+    String docker_image = "ubuntu:22.04"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    # Trp-cage miniprotein (20 residues) - one of the smallest known folding proteins
+    cat > test_alphafold3_input.json <<'JSON'
+{
+  "name": "test_trpcage",
+  "modelSeeds": [1],
+  "sequences": [
+    {
+      "protein": {
+        "id": "A",
+        "sequence": "NLYIQWLKDGGPSSGRPPPS"
+      }
+    }
+  ],
+  "dialect": "alphafold3",
+  "version": 4
+}
+JSON
+  >>>
+
+  output {
+    File test_json = "test_alphafold3_input.json"
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
 task download_glimpse2_genetic_map {
   meta {
     author: "Taylor Firman"
@@ -1624,7 +1680,7 @@ task download_glimpse2_reference_panel {
 
   parameter_meta {
     chromosome: "Chromosome to download (e.g., chr1, chr22)"
-    region: "Genomic region to extract (e.g., chr1:1-10000000). Must match the chromosome parameter."
+    region: "Genomic region to extract (e.g., chr1:1-2000000). Must match the chromosome parameter."
     exclude_samples: "Comma-separated list of samples to exclude (useful for validation)"
     cpu_cores: "Number of CPU cores to use for downloading and processing"
     memory_gb: "Memory allocation in GB for the task"
@@ -1633,7 +1689,7 @@ task download_glimpse2_reference_panel {
 
   input {
     String chromosome = "chr1"
-    String region = "chr1:1-10000000"
+    String region = "chr1:1-2000000"
     String exclude_samples = "NA12878"
     Int cpu_cores = 2
     Int memory_gb = 8
@@ -1649,17 +1705,24 @@ task download_glimpse2_reference_panel {
     # Stream only the requested region from the remote 1000 Genomes high-coverage phased VCF
     # (uses the remote .tbi index) instead of downloading the multi-GB whole-chromosome file.
     # Files follow the naming pattern: CCDG_14151_B01_GRM_WGS_2020-08-05_chrN.filtered.shapeit2-duohmm-phased.vcf.gz
-    # The remote server occasionally stalls a connection, so each attempt is capped at 5 minutes
-    # and retried on a fresh connection (3 attempts, 15 minutes worst case) rather than hanging.
+    # The remote server occasionally stalls or serves a corrupted range, so each attempt is
+    # capped at 15 minutes for the WHOLE pipeline (not just the first command) and retried on
+    # a fresh connection (3 attempts) rather than hanging.
     echo "Processing 1000 Genomes ~{chromosome} reference panel for region ~{region}..."
-    URL="http://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_phased/CCDG_14151_B01_GRM_WGS_2020-08-05_~{chromosome}.filtered.shapeit2-duohmm-phased.vcf.gz"
+    export URL="http://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_phased/CCDG_14151_B01_GRM_WGS_2020-08-05_~{chromosome}.filtered.shapeit2-duohmm-phased.vcf.gz"
+    export REGION="~{region}"
+    fetch_panel() {
+      set -eo pipefail
+      bcftools view -r "${REGION}" "${URL}" | \
+        bcftools norm -m -any | \
+        bcftools view -m 2 -M 2 -v snps -S ^exclude_samples.txt | \
+        bcftools annotate -x ^INFO/AC,^INFO/AN,^FORMAT/GT -Ob -o reference_panel.bcf
+    }
+    export -f fetch_panel
     SUCCESS=false
     for ATTEMPT in 1 2 3; do
       echo "Attempt ${ATTEMPT} of 3..."
-      if timeout 300 bcftools view -r "~{region}" "${URL}" | \
-        bcftools norm -m -any | \
-        bcftools view -m 2 -M 2 -v snps -S ^exclude_samples.txt | \
-        bcftools annotate -x ^INFO/AC,^INFO/AN,^FORMAT/GT -Ob -o reference_panel.bcf; then
+      if timeout 900 bash -c fetch_panel; then
         SUCCESS=true
         break
       fi
@@ -1710,7 +1773,7 @@ task download_glimpse2_truth_vcf {
 
   parameter_meta {
     chromosome: "Chromosome to download (e.g., chr1, chr22)"
-    region: "Genomic region to extract (e.g., chr1:1-10000000). Must match the chromosome parameter."
+    region: "Genomic region to extract (e.g., chr1:1-2000000). Must match the chromosome parameter."
     sample_name: "Sample to extract as truth (must be in the high-coverage dataset)"
     cpu_cores: "Number of CPU cores to use"
     memory_gb: "Memory allocation in GB"
@@ -1719,7 +1782,7 @@ task download_glimpse2_truth_vcf {
 
   input {
     String chromosome = "chr1"
-    String region = "chr1:1-10000000"
+    String region = "chr1:1-2000000"
     String sample_name = "NA12878"
     Int cpu_cores = 2
     Int memory_gb = 4
@@ -1842,7 +1905,7 @@ task download_glimpse2_test_gl_vcf {
 
   parameter_meta {
     chromosome: "Chromosome to download (e.g., chr1, chr22). Note: Phase 3 data uses numeric chromosome names (1-22)."
-    region: "Genomic region to extract (e.g., chr1:1-10000000). Must match the chromosome parameter."
+    region: "Genomic region to extract (e.g., chr1:1-2000000). Must match the chromosome parameter."
     sample_name: "Sample to extract from 1000 Genomes (must be in low-coverage dataset)"
     cpu_cores: "Number of CPU cores to use"
     memory_gb: "Memory allocation in GB"
@@ -1851,7 +1914,7 @@ task download_glimpse2_test_gl_vcf {
 
   input {
     String chromosome = "chr1"
-    String region = "chr1:1-10000000"
+    String region = "chr1:1-2000000"
     String sample_name = "NA12878"
     Int cpu_cores = 2
     Int memory_gb = 4
@@ -2258,92 +2321,6 @@ task generate_test_geodata {
   }
 }
 
-task download_prscsx_data {
-  meta {
-    author: "Taylor Firman"
-    email: "tfirman@fredhutch.org"
-    description: "Downloads PRS-CSx test data: the upstream chromosome 22 example GWAS summary statistics and bim file, plus 1000 Genomes EUR and EAS LD reference panels trimmed to chromosome 22. WARNING: the full reference tarballs (about 4.5 GB each) are streamed through the task to extract chromosome 22, so expect roughly 9 GB of download traffic."
-    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
-    outputs: {
-        eur_sumstats: "Example EUR GWAS summary statistics (chromosome 22, 1000 SNPs)",
-        eas_sumstats: "Example EAS GWAS summary statistics (chromosome 22, 1000 SNPs)",
-        bim_file: "Example target dataset PLINK bim file (chromosome 22, 1000 SNPs)",
-        eur_ref_tarball: "EUR 1000 Genomes LD reference panel tarball containing only chromosome 22",
-        eas_ref_tarball: "EAS 1000 Genomes LD reference panel tarball containing only chromosome 22",
-        snpinfo_file: "1000 Genomes PRS-CSx SNP information file filtered to chromosome 22"
-    }
-  }
-
-  parameter_meta {
-    cpu_cores: "Number of CPU cores to use for downloading"
-    memory_gb: "Memory allocation in GB for the task"
-    docker_image: "Docker image to use for this task (needs wget, tar, awk)"
-  }
-
-  input {
-    Int cpu_cores = 1
-    Int memory_gb = 2
-    String docker_image = "getwilds/bcftools:1.19"
-  }
-
-  command <<<
-    set -eo pipefail
-
-    # Example summary statistics and bim file from the PRS-CSx repository
-    # Pinned to a commit so the test data cannot change under us
-    UPSTREAM_URL="https://raw.githubusercontent.com/getian107/PRScsx/bdf5f30e5e5e9aa9f357ec31b4d0eca7d155e9a8/test_data"
-    for f in EUR_sumstats.txt EAS_sumstats.txt test.bim; do
-      wget --tries=5 --waitretry=10 --retry-connrefused -q -O "${f}" "${UPSTREAM_URL}/${f}"
-    done
-
-    # 1000 Genomes LD reference panels from the PRS-CSx authors' alternative download site
-    REF_URL="https://personal.broadinstitute.org/hhuang//public//PRS-CSx/Reference/1KG"
-
-    # SNP information file (about 100 MB), keeping only the header and chromosome 22
-    wget --tries=5 --waitretry=10 --retry-connrefused -q -O - "${REF_URL}/snpinfo_mult_1kg_hm3" \
-      | awk 'NR == 1 || $1 == 22' > snpinfo_mult_1kg_hm3.chr22
-
-    # Each panel is a single tarball of about 4.5 GB, and gzip cannot be seeked, so the tarball is
-    # streamed and only the chromosome 22 block file is extracted (nothing large is written to disk)
-    for pop in eur eas; do
-      mkdir -p "extract_${pop}"
-      attempt=1
-      until wget -q -O - "${REF_URL}/ldblk_1kg_${pop}.tar.gz" \
-          | tar -xzf - -C "extract_${pop}" --wildcards "*ldblk_1kg_chr22.hdf5"; do
-        if [ "${attempt}" -ge 3 ]; then
-          echo "Failed to stream ldblk_1kg_${pop}.tar.gz after ${attempt} attempts" >&2
-          exit 1
-        fi
-        attempt=$((attempt + 1))
-        rm -rf "extract_${pop}"
-        mkdir -p "extract_${pop}"
-        sleep 10
-      done
-      ls -la "extract_${pop}/ldblk_1kg_${pop}/"
-      tar -czf "ldblk_1kg_${pop}.chr22.tar.gz" -C "extract_${pop}" "ldblk_1kg_${pop}"
-      rm -rf "extract_${pop}"
-    done
-
-    echo "PRS-CSx test data preparation complete"
-    ls -la
-  >>>
-
-  output {
-    File eur_sumstats = "EUR_sumstats.txt"
-    File eas_sumstats = "EAS_sumstats.txt"
-    File bim_file = "test.bim"
-    File eur_ref_tarball = "ldblk_1kg_eur.chr22.tar.gz"
-    File eas_ref_tarball = "ldblk_1kg_eas.chr22.tar.gz"
-    File snpinfo_file = "snpinfo_mult_1kg_hm3.chr22"
-  }
-
-  runtime {
-    docker: docker_image
-    cpu: cpu_cores
-    memory: "~{memory_gb} GB"
-  }
-}
-
 task generate_multisusie_data {
   meta {
     author: "Taylor Firman"
@@ -2589,46 +2566,138 @@ task generate_metal_gwas_data {
     Int num_markers = 500
     Int cpu_cores = 1
     Int memory_gb = 2
-    String docker_image = "getwilds/samtools:1.11"
+    String docker_image = "getwilds/python-utils:0.1.0"
   }
 
   command <<<
     set -eo pipefail
 
+    cat > generate_gwas.py << 'EOF'
+    import math
+    import random
+    import sys
+
+    num_studies = int(sys.argv[1])
+    num_markers = int(sys.argv[2])
+
     # Every study shares the same markers; every 25th marker carries a true effect
     # of 0.3 and all others are null. Noise is seeded per study so output is reproducible.
-    for study in $(seq 1 ~{num_studies}); do
-      awk -v study="$study" -v n="~{num_markers}" '
-        function abs(x) { return x < 0 ? -x : x }
-        function normal() {
-          return sqrt(-2 * log(1 - rand())) * cos(6.283185307 * rand())
-        }
-        # Two-sided normal p-value, Abramowitz and Stegun 7.1.26 approximation of erfc
-        function pval(z,    x, t, poly) {
-          x = abs(z) / sqrt(2)
-          t = 1 / (1 + 0.3275911 * x)
-          poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))))
-          return poly * exp(-x * x)
-        }
-        BEGIN {
-          srand(study)
-          OFS = "\t"
-          print "MarkerName", "Allele1", "Allele2", "Freq1", "Beta", "SE", "P", "N"
-          samples = 2000 + 500 * study
-          for (i = 1; i <= n; i++) {
-            true_beta = (i % 25 == 0) ? 0.3 : 0
-            freq = 0.1 + 0.8 * rand()
-            se = 1 / sqrt(samples * 2 * freq * (1 - freq))
-            beta = true_beta + se * normal()
-            printf "chr1:%d\tA\tG\t%.4f\t%.5f\t%.5f\t%.4g\t%d\n", i * 1000, freq, beta, se, pval(beta / se), samples
-          }
-        }
-      ' > "study_${study}.txt"
-    done
+    for study in range(1, num_studies + 1):
+        rng = random.Random(study)
+        samples = 2000 + 500 * study
+        with open("study_" + str(study) + ".txt", "w") as out:
+            out.write("MarkerName\tAllele1\tAllele2\tFreq1\tBeta\tSE\tP\tN\n")
+            for i in range(1, num_markers + 1):
+                if i % 25 == 0:
+                    true_beta = 0.3
+                else:
+                    true_beta = 0.0
+                freq = 0.1 + 0.8 * rng.random()
+                se = 1.0 / math.sqrt(samples * 2 * freq * (1 - freq))
+                beta = true_beta + se * rng.gauss(0, 1)
+                z = beta / se
+                p_value = math.erfc(abs(z) / math.sqrt(2))
+                out.write(
+                    "chr1:" + str(i * 1000) + "\tA\tG\t"
+                    + format(freq, ".4f") + "\t"
+                    + format(beta, ".5f") + "\t"
+                    + format(se, ".5f") + "\t"
+                    + format(p_value, ".4g") + "\t"
+                    + str(samples) + "\n"
+                )
+    EOF
+
+    python3 generate_gwas.py ~{num_studies} ~{num_markers}
   >>>
 
   output {
     Array[File] gwas_files = glob("study_*.txt")
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
+task download_prscsx_data {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Downloads PRS-CSx test data: the upstream chromosome 22 example GWAS summary statistics and bim file, plus 1000 Genomes EUR and EAS LD reference panels trimmed to chromosome 22. WARNING: the full reference tarballs (about 4.5 GB each) are streamed through the task to extract chromosome 22, so expect roughly 9 GB of download traffic."
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        eur_sumstats: "Example EUR GWAS summary statistics (chromosome 22, 1000 SNPs)",
+        eas_sumstats: "Example EAS GWAS summary statistics (chromosome 22, 1000 SNPs)",
+        bim_file: "Example target dataset PLINK bim file (chromosome 22, 1000 SNPs)",
+        eur_ref_tarball: "EUR 1000 Genomes LD reference panel tarball containing only chromosome 22",
+        eas_ref_tarball: "EAS 1000 Genomes LD reference panel tarball containing only chromosome 22",
+        snpinfo_file: "1000 Genomes PRS-CSx SNP information file filtered to chromosome 22"
+    }
+  }
+
+  parameter_meta {
+    cpu_cores: "Number of CPU cores to use for downloading"
+    memory_gb: "Memory allocation in GB for the task"
+    docker_image: "Docker image to use for this task (needs wget, tar, awk)"
+  }
+
+  input {
+    Int cpu_cores = 1
+    Int memory_gb = 2
+    String docker_image = "getwilds/bcftools:1.19"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    # Example summary statistics and bim file from the PRS-CSx repository
+    # Pinned to a commit so the test data cannot change under us
+    UPSTREAM_URL="https://raw.githubusercontent.com/getian107/PRScsx/bdf5f30e5e5e9aa9f357ec31b4d0eca7d155e9a8/test_data"
+    for f in EUR_sumstats.txt EAS_sumstats.txt test.bim; do
+      wget --tries=5 --waitretry=10 --retry-connrefused -q -O "${f}" "${UPSTREAM_URL}/${f}"
+    done
+
+    # 1000 Genomes LD reference panels from the PRS-CSx authors' alternative download site
+    REF_URL="https://personal.broadinstitute.org/hhuang//public//PRS-CSx/Reference/1KG"
+
+    # SNP information file (about 100 MB), keeping only the header and chromosome 22
+    wget --tries=5 --waitretry=10 --retry-connrefused -q -O - "${REF_URL}/snpinfo_mult_1kg_hm3" \
+      | awk 'NR == 1 || $1 == 22' > snpinfo_mult_1kg_hm3.chr22
+
+    # Each panel is a single tarball of about 4.5 GB, and gzip cannot be seeked, so the tarball is
+    # streamed and only the chromosome 22 block file is extracted (nothing large is written to disk)
+    for pop in eur eas; do
+      mkdir -p "extract_${pop}"
+      attempt=1
+      until wget -q -O - "${REF_URL}/ldblk_1kg_${pop}.tar.gz" \
+          | tar -xzf - -C "extract_${pop}" --wildcards "*ldblk_1kg_chr22.hdf5"; do
+        if [ "${attempt}" -ge 3 ]; then
+          echo "Failed to stream ldblk_1kg_${pop}.tar.gz after ${attempt} attempts" >&2
+          exit 1
+        fi
+        attempt=$((attempt + 1))
+        rm -rf "extract_${pop}"
+        mkdir -p "extract_${pop}"
+        sleep 10
+      done
+      ls -la "extract_${pop}/ldblk_1kg_${pop}/"
+      tar -czf "ldblk_1kg_${pop}.chr22.tar.gz" -C "extract_${pop}" "ldblk_1kg_${pop}"
+      rm -rf "extract_${pop}"
+    done
+
+    echo "PRS-CSx test data preparation complete"
+    ls -la
+  >>>
+
+  output {
+    File eur_sumstats = "EUR_sumstats.txt"
+    File eas_sumstats = "EAS_sumstats.txt"
+    File bim_file = "test.bim"
+    File eur_ref_tarball = "ldblk_1kg_eur.chr22.tar.gz"
+    File eas_ref_tarball = "ldblk_1kg_eas.chr22.tar.gz"
+    File snpinfo_file = "snpinfo_mult_1kg_hm3.chr22"
   }
 
   runtime {

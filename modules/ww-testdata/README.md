@@ -21,7 +21,7 @@ Rather than maintaining large static test datasets, `ww-testdata` enables:
 
 This module is part of the [WILDS WDL Library](https://github.com/getwilds/wilds-wdl-library) and contains:
 
-- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `generate_metal_gwas_data`, `download_jcast_test_data`, `download_prscsx_data`, `download_pao1_ref`, `generate_multisusie_data`, `download_gwaslab_test_data`, `convert_sumstats_to_gwaslab`, `simulate_gwas_from_pgen`
+- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_alphafold3_json`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `generate_metal_gwas_data`, `download_jcast_test_data`, `download_prscsx_data`, `download_pao1_ref`, `generate_multisusie_data`, `download_gwaslab_test_data`, `convert_sumstats_to_gwaslab`, `simulate_gwas_from_pgen`
 - **Test workflow**: `testrun.wdl` (demonstration workflow that executes all tasks)
 
 ## Usage
@@ -733,6 +733,32 @@ call colabfold_tasks.colabfold_predict {
 }
 ```
 
+### create_test_alphafold3_json
+
+Creates a minimal AlphaFold 3 input JSON describing a single-chain protein job. Uses the Trp-cage miniprotein, one of the smallest known folding proteins at just 20 amino acid residues.
+
+**Use Case**: AlphaFold 3 takes a JSON job description rather than a FASTA file. This task provides a small, valid input (`dialect: alphafold3`, `version: 4`, one seed, one protein chain) for testing AlphaFold 3 workflows such as `ww-alphafold3`.
+
+**Inputs**:
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 2)
+- `docker_image` (String): Docker image to use for this task (default: `ubuntu:22.04`)
+
+**Outputs**:
+- `test_json` (File): AlphaFold 3 input JSON describing a single-chain protein job (Trp-cage miniprotein, 20 residues)
+
+**Example Usage**:
+```wdl
+call testdata.create_test_alphafold3_json { }
+call alphafold3_tasks.alphafold3_predict {
+  input:
+    input_json = create_test_alphafold3_json.test_json,
+    output_prefix = "test_protein",
+    model_dir = model_dir,
+    db_dir = db_dir
+}
+```
+
 ### create_test_idp_fasta
 
 Creates a minimal multi-sequence protein FASTA file containing four short, well-characterized intrinsically disordered protein (IDP) regions for testing ensemble generation tools.
@@ -773,7 +799,7 @@ Downloads and prepares a 1000 Genomes reference panel subset for GLIMPSE2 testin
 
 **Inputs**:
 - `chromosome` (String): Chromosome to download (default: "chr1")
-- `region` (String): Genomic region to extract (default: "chr1:1-10000000"). Must match the chromosome parameter.
+- `region` (String): Genomic region to extract (default: "chr1:1-2000000"). Must match the chromosome parameter.
 - `exclude_samples` (String): Comma-separated list of samples to exclude, useful for leave-one-out validation (default: "NA12878")
 - `cpu_cores` (Int): CPU allocation (default: 2)
 - `memory_gb` (Int): Memory allocation (default: 8)
@@ -795,7 +821,7 @@ Downloads low-coverage sequencing data from 1000 Genomes and extracts a VCF with
 
 **Inputs**:
 - `chromosome` (String): Chromosome to download (default: "chr1"). Note: Phase 3 data uses numeric chromosome names (1-22).
-- `region` (String): Genomic region to extract (default: "chr1:1-10000000"). Must match the chromosome parameter.
+- `region` (String): Genomic region to extract (default: "chr1:1-2000000"). Must match the chromosome parameter.
 - `sample_name` (String): Sample to extract from 1000 Genomes (default: "NA12878")
 - `cpu_cores` (Int): CPU allocation (default: 2)
 - `memory_gb` (Int): Memory allocation (default: 4)
@@ -857,6 +883,34 @@ call jcast_tasks.jcast {
 }
 ```
 
+### download_gwaslab_test_data
+
+Downloads a small example GWAS summary statistics file from the GWASLab repository (pinned to a specific commit).
+
+**Use Case**: When testing the ww-gwaslab module, you need GWAS summary statistics to run QC and plotting. This file is small (64 rows, genome build GRCh37/hg19) and intentionally messy, containing duplicated, multiallelic, and malformed variant records that exercise GWASLab's standardization and QC steps.
+
+**Inputs**:
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 2)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/samtools:1.11`)
+
+**Outputs**:
+- `sumstats` (File): Tab-delimited GWAS summary statistics with columns SNPID, CHR, POS, EA, NEA, EAF, BETA, SE, CHISQ, Z, OR, OR_95L, OR_95U, P, MLOG10P, N, N_CONTROL, N_CASE, DIRECTION, NOTE
+
+**Data Source**: https://github.com/Cloufield/gwaslab/tree/main/examples/0_sample_data/toy_data (GWASLab is GPL-3.0 licensed; the file is downloaded at runtime and not redistributed in this repository).
+
+**Example Usage**:
+```wdl
+call testdata.download_gwaslab_test_data { }
+
+call gwaslab_tasks.sumstats_qc {
+  input:
+    sumstats = download_gwaslab_test_data.sumstats,
+    sample_name = "demo",
+    genome_build = "19"
+}
+```
+
 ### download_prscsx_data
 
 Downloads PRS-CSx test data: the upstream chromosome 22 example GWAS summary statistics (EUR and EAS) and bim file, plus 1000 Genomes EUR and EAS LD reference panels trimmed to chromosome 22.
@@ -894,34 +948,6 @@ call prscsx_tasks.prscsx {
     ref_tarballs = [download_prscsx_data.eur_ref_tarball, download_prscsx_data.eas_ref_tarball],
     snpinfo_file = download_prscsx_data.snpinfo_file,
     chromosomes = "22"
-}
-```
-
-### download_gwaslab_test_data
-
-Downloads a small example GWAS summary statistics file from the GWASLab repository (pinned to a specific commit).
-
-**Use Case**: When testing the ww-gwaslab module, you need GWAS summary statistics to run QC and plotting. This file is small (64 rows, genome build GRCh37/hg19) and intentionally messy, containing duplicated, multiallelic, and malformed variant records that exercise GWASLab's standardization and QC steps.
-
-**Inputs**:
-- `cpu_cores` (Int): CPU allocation (default: 1)
-- `memory_gb` (Int): Memory allocation (default: 2)
-- `docker_image` (String): Docker image to use for this task (default: `getwilds/samtools:1.11`)
-
-**Outputs**:
-- `sumstats` (File): Tab-delimited GWAS summary statistics with columns SNPID, CHR, POS, EA, NEA, EAF, BETA, SE, CHISQ, Z, OR, OR_95L, OR_95U, P, MLOG10P, N, N_CONTROL, N_CASE, DIRECTION, NOTE
-
-**Data Source**: https://github.com/Cloufield/gwaslab/tree/main/examples/0_sample_data/toy_data (GWASLab is GPL-3.0 licensed; the file is downloaded at runtime and not redistributed in this repository).
-
-**Example Usage**:
-```wdl
-call testdata.download_gwaslab_test_data { }
-
-call gwaslab_tasks.sumstats_qc {
-  input:
-    sumstats = download_gwaslab_test_data.sumstats,
-    sample_name = "demo",
-    genome_build = "19"
 }
 ```
 
@@ -990,7 +1016,7 @@ Downloads high-coverage truth genotypes from 1000 Genomes for GLIMPSE2 concordan
 
 **Inputs**:
 - `chromosome` (String): Chromosome to download (default: "chr1")
-- `region` (String): Genomic region to extract (default: "chr1:1-10000000"). Must match the chromosome parameter.
+- `region` (String): Genomic region to extract (default: "chr1:1-2000000"). Must match the chromosome parameter.
 - `sample_name` (String): Sample to extract as truth (default: "NA12878"). Must be in the high-coverage dataset.
 - `cpu_cores` (Int): CPU allocation (default: 2)
 - `memory_gb` (Int): Memory allocation (default: 4)
@@ -1038,14 +1064,14 @@ Generates synthetic tile and border points data for testing the `ww-sjl` module 
 
 ### generate_metal_gwas_data
 
-Generates small synthetic GWAS summary statistics files (one per study) for testing the `ww-metal` module. All studies share the same markers; every 25th marker carries a true effect (beta 0.3) and the rest are null, with per-study seeded noise so output is reproducible. Generated with an inline `awk` script, so no downloads are needed.
+Generates small synthetic GWAS summary statistics files (one per study) for testing the `ww-metal` module. All studies share the same markers; every 25th marker carries a true effect (beta 0.3) and the rest are null, with per-study seeded noise so output is reproducible. Generated with an inline Python script (standard library only), so no downloads are needed.
 
 **Inputs**:
 - `num_studies` (Int): Number of synthetic studies (files) to generate (default: 3)
 - `num_markers` (Int): Number of markers per study (default: 500)
 - `cpu_cores` (Int): CPU allocation (default: 1)
 - `memory_gb` (Int): Memory allocation (default: 2)
-- `docker_image` (String): Docker image to use for this task (default: `getwilds/samtools:1.11`)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/python-utils:0.1.0`)
 
 **Outputs**:
 - `gwas_files` (Array[File]): Tab-delimited summary statistics files with columns `MarkerName`, `Allele1`, `Allele2`, `Freq1`, `Beta`, `SE`, `P`, `N`
@@ -1154,6 +1180,7 @@ This module is specifically designed to support other WILDS modules:
 - **ww-diamond**: Protein sequence alignment (uses E. coli proteome from `create_diamond_data`)
 - **ww-pairtree**: Cancer phylogeny reconstruction (uses synthetic daughter-line VCFs from `create_pairtree_vcfs`)
 - **ww-colabfold**: Protein structure prediction (uses Trp-cage miniprotein from `create_test_protein_fasta`)
+- **ww-alphafold3**: Biomolecular structure prediction (uses an AlphaFold 3 input JSON for the Trp-cage miniprotein from `create_test_alphafold3_json`)
 - **ww-annovar**: Variant annotation (uses gnomAD VCF from `download_gnomad_vcf`)
 - **ww-glimpse2**: Genotype imputation (uses genetic maps, reference panels, and GL VCFs from GLIMPSE2 tasks)
 - **ww-consensus**: Consensus variant calling (uses gnomAD VCF from `download_gnomad_vcf`)

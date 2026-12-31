@@ -11,7 +11,7 @@ import MultiSuSiE
 parser = argparse.ArgumentParser(description="Run MultiSuSiE fine-mapping from summary statistics")
 parser.add_argument("--population-names", nargs="+", required=True, help="Population names")
 parser.add_argument("--sumstats", nargs="+", required=True,
-                    help="Per-population TSV files with columns variant_id, beta, se")
+                    help="Per-population TSV files with columns SNP, BETA, SE (A1 and A2 optional)")
 parser.add_argument("--ld-matrices", nargs="+", required=True,
                     help="Per-population LD correlation matrices (tab-delimited, no header)")
 parser.add_argument("--population-sizes", nargs="+", type=int, required=True,
