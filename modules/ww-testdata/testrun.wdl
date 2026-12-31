@@ -112,6 +112,11 @@ workflow testdata_example {
   # Download PRS-CSx example data (streams ~9 GB of LD panels to extract chr22)
   call ww_testdata.download_prscsx_data { }
 
+  call ww_testdata.convert_sumstats_to_gwaslab { input:
+      sumstats = [download_prscsx_data.eur_sumstats, download_prscsx_data.eas_sumstats],
+      bim_file = download_prscsx_data.bim_file
+  }
+
   call validate_outputs { input:
     ref_fasta = download_ref_data.fasta,
     ref_fasta_index = download_ref_data.fasta_index,
@@ -299,6 +304,7 @@ workflow testdata_example {
     File prscsx_eur_ref_tarball = download_prscsx_data.eur_ref_tarball
     File prscsx_eas_ref_tarball = download_prscsx_data.eas_ref_tarball
     File prscsx_snpinfo_file = download_prscsx_data.snpinfo_file
+    Array[File] gwaslab_converted_sumstats = convert_sumstats_to_gwaslab.gwaslab_sumstats
     # Validation report summarizing all outputs
     File validation_report = validate_outputs.report
   }

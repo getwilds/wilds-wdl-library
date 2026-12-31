@@ -2428,6 +2428,120 @@ task download_gwaslab_test_data {
   }
 }
 
+task convert_sumstats_to_gwaslab {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Converts simple summary statistics tables (SNP, A1, A2, BETA, and SE or P) into the GWASLab-style table expected by ww-gwaslab and ww-gwas-meta (SNPID, rsID, CHR, POS, EA, NEA, BETA, SE, P). Chromosome and position come from a PLINK bim file if provided, otherwise synthetic positions are assigned in file order. The conversion script (convert_sumstats_to_gwaslab.py) lives in modules/ww-testdata/ and is downloaded by the task at runtime."
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        gwaslab_sumstats: "Per-input tab-delimited summary statistics with columns SNPID, rsID, CHR, POS, EA, NEA, BETA, SE, P, in the same order as the inputs"
+    }
+  }
+
+  parameter_meta {
+    sumstats: "Summary statistics files with columns SNP, A1, A2, BETA, and at least one of SE or P"
+    bim_file: "Optional PLINK bim file giving CHR and POS by SNP ID; variants not in the bim file are dropped. If unset, CHR is 1 and POS is 1000 times the row number, so rows keep their input order after sorting by position"
+    cpu_cores: "Number of CPU cores allocated for the task"
+    memory_gb: "Memory allocated for the task in GB"
+    docker_image: "Docker image to use for this task (needs curl, pandas, and scipy)"
+  }
+
+  input {
+    Array[File] sumstats
+    File? bim_file
+    Int cpu_cores = 1
+    Int memory_gb = 2
+    String docker_image = "getwilds/gwaslab:4.2.1"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -so convert_sumstats_to_gwaslab.py \
+      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/add-gwas-meta-pipeline/modules/ww-testdata/convert_sumstats_to_gwaslab.py"
+
+    python convert_sumstats_to_gwaslab.py \
+      ~{if defined(bim_file) then "--bim " + bim_file else ""} \
+      --sumstats ~{sep=" " sumstats}
+  >>>
+
+  output {
+    Array[File] gwaslab_sumstats = read_lines("gwaslab_input_manifest.txt")
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
+task simulate_gwas_from_pgen {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Simulates per-population GWAS summary statistics from the genotypes of a PLINK 2 fileset. A few evenly spaced common variants are given the same effect on a quantitative phenotype, the samples are split into populations, and PLINK 2 runs a linear regression in each, so the statistics are consistent with the LD of the genotypes. Useful for testing LD-based steps such as clumping and fine-mapping, where variant IDs and LD must match a reference panel. The simulation script (simulate_gwas_from_pgen.sh) lives in modules/ww-testdata/ and is downloaded by the task at runtime."
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        sumstats: "Per-population summary statistics (SNPID, rsID, CHR, POS, EA, NEA, BETA, SE, P), one per population, where SNPID and rsID are the pvar variant ID",
+        min_sample_size: "Number of samples in the smallest population (populations differ by at most one sample), for use as the GWAS sample size"
+    }
+  }
+
+  parameter_meta {
+    pgen: "PLINK 2 binary genotype file"
+    pvar: "PLINK 2 variant information file"
+    psam: "PLINK 2 sample information file"
+    n_populations: "Number of populations to create by splitting the samples (named POP1, POP2, ...)"
+    n_signals: "Number of evenly spaced common variants (minor allele frequency of at least 0.2) given a real effect"
+    effect_size: "Effect of each copy of the counted allele at a signal variant on the phenotype before standardization"
+    seed: "Random seed for reproducibility"
+    cpu_cores: "Number of CPU cores allocated for the task"
+    memory_gb: "Memory allocated for the task in GB"
+    docker_image: "Docker image to use for this task (needs PLINK 2, bash, awk, and wget)"
+  }
+
+  input {
+    File pgen
+    File pvar
+    File psam
+    Int n_populations = 2
+    Int n_signals = 3
+    Float effect_size = 0.3
+    Int seed = 42
+    Int cpu_cores = 2
+    Int memory_gb = 8
+    String docker_image = "getwilds/plink:2.0.0-b.1.6"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    wget --tries=3 --waitretry=5 --timeout=60 --retry-connrefused -q -O simulate_gwas_from_pgen.sh \
+      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/add-gwas-meta-pipeline/modules/ww-testdata/simulate_gwas_from_pgen.sh"
+
+    # Stage the three files under one prefix so PLINK 2 can find them
+    mkdir -p input
+    ln -s "~{pgen}" input/data.pgen
+    ln -s "~{pvar}" input/data.pvar
+    ln -s "~{psam}" input/data.psam
+
+    bash simulate_gwas_from_pgen.sh input/data ~{n_populations} ~{n_signals} ~{effect_size} ~{seed} ~{cpu_cores} ~{memory_gb * 1000}
+  >>>
+
+  output {
+    Array[File] sumstats = read_lines("sumstats_manifest.txt")
+    Int min_sample_size = read_int("min_sample_size.txt")
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
 task generate_metal_gwas_data {
   meta {
     author: "Taylor Firman"

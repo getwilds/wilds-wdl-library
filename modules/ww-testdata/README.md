@@ -21,7 +21,7 @@ Rather than maintaining large static test datasets, `ww-testdata` enables:
 
 This module is part of the [WILDS WDL Library](https://github.com/getwilds/wilds-wdl-library) and contains:
 
-- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_alphafold3_json`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`,  `generate_metal_gwas_data`, `download_jcast_test_data`, `download_prscsx_data`, `download_pao1_ref`, `generate_multisusie_data`, `download_gwaslab_test_data`
+- **Tasks**: `download_ref_data`, `merge_fastas_with_prefix`, `download_rrna_reference`, `download_fastq_data`, `download_test_transcriptome`, `interleave_fastq`, `download_cram_data`, `download_bam_data`, `inject_synthetic_umis`, `download_ichor_data`, `download_tritonnp_data`, `download_dbsnp_vcf`, `download_known_indels_vcf`, `download_gnomad_vcf`, `download_annotsv_vcf`, `generate_pasilla_counts`, `create_clean_amplicon_reference`, `create_gdc_manifest`, `download_shapemapper_data`, `download_test_cellranger_ref`, `download_10x_h5_data`, `download_10x_raw_h5_data`, `create_diamond_data`, `create_pairtree_vcfs`, `create_test_protein_fasta`, `create_test_alphafold3_json`, `create_test_idp_fasta`, `download_glimpse2_genetic_map`, `download_glimpse2_reference_panel`, `download_glimpse2_test_gl_vcf`, `download_glimpse2_truth_vcf`, `generate_sjl_data`, `generate_metal_gwas_data`, `download_jcast_test_data`, `download_prscsx_data`, `download_pao1_ref`, `generate_multisusie_data`, `download_gwaslab_test_data`, `convert_sumstats_to_gwaslab`, `simulate_gwas_from_pgen`
 - **Test workflow**: `testrun.wdl` (demonstration workflow that executes all tasks)
 
 ## Usage
@@ -948,6 +948,63 @@ call prscsx_tasks.prscsx {
     ref_tarballs = [download_prscsx_data.eur_ref_tarball, download_prscsx_data.eas_ref_tarball],
     snpinfo_file = download_prscsx_data.snpinfo_file,
     chromosomes = "22"
+}
+```
+
+### convert_sumstats_to_gwaslab
+
+Converts simple summary statistics tables into the GWASLab-style table used by `ww-gwaslab` and `ww-gwas-meta`, so that tool-specific example data (PRS-CSx, MultiSuSiE) can be used as input to the pipeline.
+
+**Use Case**: The PRS-CSx and MultiSuSiE example data are `SNP`, `A1`, `A2`, `BETA`, plus `SE` or `P` tables with no chromosome or position. This task adds `CHR` and `POS` (from a PLINK bim file, or synthetic ascending positions if none is given), derives `SE` from `BETA` and `P` or `P` from `BETA` and `SE` when one is missing, and writes `SNPID`, `rsID`, `CHR`, `POS`, `EA`, `NEA`, `BETA`, `SE`, `P`. When deriving `SE`, rows with a `BETA` of exactly 0 are dropped because `SE` cannot be recovered. The conversion script (`convert_sumstats_to_gwaslab.py`) lives in `modules/ww-testdata/` and is downloaded by the task at runtime.
+
+**Inputs**:
+- `sumstats` (Array[File]): Summary statistics files with columns `SNP`, `A1`, `A2`, `BETA`, and at least one of `SE` or `P`
+- `bim_file` (File?): Optional PLINK bim file giving `CHR` and `POS` by SNP ID; variants not in the bim file are dropped
+- `cpu_cores` (Int): CPU allocation (default: 1)
+- `memory_gb` (Int): Memory allocation (default: 2)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/gwaslab:4.2.1`, needs curl, pandas, and scipy)
+
+**Outputs**:
+- `gwaslab_sumstats` (Array[File]): One converted file per input, in the same order
+
+**Example Usage**:
+```wdl
+call testdata.download_prscsx_data { }
+
+call testdata.convert_sumstats_to_gwaslab {
+  input:
+    sumstats = [download_prscsx_data.eur_sumstats, download_prscsx_data.eas_sumstats],
+    bim_file = download_prscsx_data.bim_file
+}
+```
+
+### simulate_gwas_from_pgen
+
+Simulates per-population GWAS summary statistics from the genotypes of a PLINK 2 fileset.
+
+**Use Case**: LD-based steps such as clumping and fine-mapping need summary statistics that are consistent with the LD of a genotype reference panel, with variant IDs that match it. This task plants a few evenly spaced common variants (minor allele frequency of at least 0.2) with the same effect on a standardized quantitative phenotype, splits the samples into populations by taking every n-th sample, and runs a PLINK 2 linear regression (`--glm`) in each. Because the statistics come from the real genotypes, signals appear as clusters of variants in LD with the causal variant, as in a real GWAS. The simulation script (`simulate_gwas_from_pgen.sh`) lives in `modules/ww-testdata/` and is downloaded by the task at runtime.
+
+**Inputs**:
+- `pgen`, `pvar`, `psam` (File): PLINK 2 fileset to simulate from
+- `n_populations` (Int): Number of populations to create, named `POP1`, `POP2`, ... (default: 2)
+- `n_signals` (Int): Number of evenly spaced common variants given a real effect (default: 3)
+- `effect_size` (Float): Effect of each copy of the counted allele at a signal variant on the phenotype before standardization (default: 0.3)
+- `seed` (Int): Random seed for reproducibility (default: 42)
+- `cpu_cores` (Int): CPU allocation (default: 2)
+- `memory_gb` (Int): Memory allocation (default: 8)
+- `docker_image` (String): Docker image to use for this task (default: `getwilds/plink:2.0.0-b.1.6`, needs PLINK 2, bash, awk, and wget)
+
+**Outputs**:
+- `sumstats` (Array[File]): Per-population summary statistics (`SNPID`, `rsID`, `CHR`, `POS`, `EA`, `NEA`, `BETA`, `SE`, `P`), where `SNPID` and `rsID` are the pvar variant ID
+- `min_sample_size` (Int): Number of samples in the smallest population (populations differ by at most one sample), for use as the GWAS sample size
+
+**Example Usage**:
+```wdl
+call testdata.simulate_gwas_from_pgen {
+  input:
+    pgen = vcf_to_pgen.pgen,
+    pvar = vcf_to_pgen.pvar,
+    psam = vcf_to_pgen.psam
 }
 ```
 
