@@ -1680,7 +1680,7 @@ task download_glimpse2_reference_panel {
 
   parameter_meta {
     chromosome: "Chromosome to download (e.g., chr1, chr22)"
-    region: "Genomic region to extract (e.g., chr1:1-10000000). Must match the chromosome parameter."
+    region: "Genomic region to extract (e.g., chr1:1-2000000). Must match the chromosome parameter."
     exclude_samples: "Comma-separated list of samples to exclude (useful for validation)"
     cpu_cores: "Number of CPU cores to use for downloading and processing"
     memory_gb: "Memory allocation in GB for the task"
@@ -1689,7 +1689,7 @@ task download_glimpse2_reference_panel {
 
   input {
     String chromosome = "chr1"
-    String region = "chr1:1-10000000"
+    String region = "chr1:1-2000000"
     String exclude_samples = "NA12878"
     Int cpu_cores = 2
     Int memory_gb = 8
@@ -1705,17 +1705,24 @@ task download_glimpse2_reference_panel {
     # Stream only the requested region from the remote 1000 Genomes high-coverage phased VCF
     # (uses the remote .tbi index) instead of downloading the multi-GB whole-chromosome file.
     # Files follow the naming pattern: CCDG_14151_B01_GRM_WGS_2020-08-05_chrN.filtered.shapeit2-duohmm-phased.vcf.gz
-    # The remote server occasionally stalls a connection, so each attempt is capped at 5 minutes
-    # and retried on a fresh connection (3 attempts, 15 minutes worst case) rather than hanging.
+    # The remote server occasionally stalls or serves a corrupted range, so each attempt is
+    # capped at 15 minutes for the WHOLE pipeline (not just the first command) and retried on
+    # a fresh connection (3 attempts) rather than hanging.
     echo "Processing 1000 Genomes ~{chromosome} reference panel for region ~{region}..."
-    URL="http://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_phased/CCDG_14151_B01_GRM_WGS_2020-08-05_~{chromosome}.filtered.shapeit2-duohmm-phased.vcf.gz"
+    export URL="http://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_phased/CCDG_14151_B01_GRM_WGS_2020-08-05_~{chromosome}.filtered.shapeit2-duohmm-phased.vcf.gz"
+    export REGION="~{region}"
+    fetch_panel() {
+      set -eo pipefail
+      bcftools view -r "${REGION}" "${URL}" | \
+        bcftools norm -m -any | \
+        bcftools view -m 2 -M 2 -v snps -S ^exclude_samples.txt | \
+        bcftools annotate -x ^INFO/AC,^INFO/AN,^FORMAT/GT -Ob -o reference_panel.bcf
+    }
+    export -f fetch_panel
     SUCCESS=false
     for ATTEMPT in 1 2 3; do
       echo "Attempt ${ATTEMPT} of 3..."
-      if timeout 300 bcftools view -r "~{region}" "${URL}" | \
-        bcftools norm -m -any | \
-        bcftools view -m 2 -M 2 -v snps -S ^exclude_samples.txt | \
-        bcftools annotate -x ^INFO/AC,^INFO/AN,^FORMAT/GT -Ob -o reference_panel.bcf; then
+      if timeout 900 bash -c fetch_panel; then
         SUCCESS=true
         break
       fi
@@ -1766,7 +1773,7 @@ task download_glimpse2_truth_vcf {
 
   parameter_meta {
     chromosome: "Chromosome to download (e.g., chr1, chr22)"
-    region: "Genomic region to extract (e.g., chr1:1-10000000). Must match the chromosome parameter."
+    region: "Genomic region to extract (e.g., chr1:1-2000000). Must match the chromosome parameter."
     sample_name: "Sample to extract as truth (must be in the high-coverage dataset)"
     cpu_cores: "Number of CPU cores to use"
     memory_gb: "Memory allocation in GB"
@@ -1775,7 +1782,7 @@ task download_glimpse2_truth_vcf {
 
   input {
     String chromosome = "chr1"
-    String region = "chr1:1-10000000"
+    String region = "chr1:1-2000000"
     String sample_name = "NA12878"
     Int cpu_cores = 2
     Int memory_gb = 4
@@ -1898,7 +1905,7 @@ task download_glimpse2_test_gl_vcf {
 
   parameter_meta {
     chromosome: "Chromosome to download (e.g., chr1, chr22). Note: Phase 3 data uses numeric chromosome names (1-22)."
-    region: "Genomic region to extract (e.g., chr1:1-10000000). Must match the chromosome parameter."
+    region: "Genomic region to extract (e.g., chr1:1-2000000). Must match the chromosome parameter."
     sample_name: "Sample to extract from 1000 Genomes (must be in low-coverage dataset)"
     cpu_cores: "Number of CPU cores to use"
     memory_gb: "Memory allocation in GB"
@@ -1907,7 +1914,7 @@ task download_glimpse2_test_gl_vcf {
 
   input {
     String chromosome = "chr1"
-    String region = "chr1:1-10000000"
+    String region = "chr1:1-2000000"
     String sample_name = "NA12878"
     Int cpu_cores = 2
     Int memory_gb = 4
@@ -2305,6 +2312,113 @@ task generate_test_geodata {
   output {
     File patient_csv = "test_patients.csv"
     Array[File] test_rasters = glob("*.tif")
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
+task generate_multisusie_data {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Generates synthetic multi-ancestry GWAS summary statistics and LD matrices (3 populations) with two causal variants for testing MultiSuSiE. The outcome is scaled to variance 1 in every population, so var_y is 1.0 for all populations."
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        population_names: "Names of the three simulated populations (POP1, POP2, POP3)",
+        sumstats: "Per-population summary statistics files (SNP, A1, A2, BETA, SE), one per population",
+        ld_matrices: "Per-population LD correlation matrices (tab-delimited, no header), one per population"
+    }
+  }
+
+  parameter_meta {
+    n_samples: "Number of simulated individuals per population (also the GWAS sample size)"
+    n_variants: "Number of simulated variants (must be at least 31 to include both causal variants)"
+    seed: "Random seed for reproducibility"
+    cpu_cores: "Number of CPU cores allocated for the task"
+    memory_gb: "Memory allocated for the task in GB"
+    docker_image: "Docker image to use for this task (needs numpy and scipy)"
+  }
+
+  input {
+    Int n_samples = 500
+    Int n_variants = 50
+    Int seed = 42
+    Int cpu_cores = 1
+    Int memory_gb = 4
+    String docker_image = "getwilds/multisusie:1.0"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    curl --fail --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 600 --retry-all-errors -so generate_multisusie_data.py \
+      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/add-multisusie-module/modules/ww-multisusie/generate_multisusie_data.py"
+
+    python generate_multisusie_data.py \
+      --n-samples ~{n_samples} \
+      --n-variants ~{n_variants} \
+      --seed ~{seed}
+  >>>
+
+  output {
+    Array[String] population_names = ["POP1", "POP2", "POP3"]
+    Array[File] sumstats = ["POP1.sumstats.tsv", "POP2.sumstats.tsv", "POP3.sumstats.tsv"]
+    Array[File] ld_matrices = ["POP1.ld.tsv", "POP2.ld.tsv", "POP3.ld.tsv"]
+  }
+
+  runtime {
+    docker: docker_image
+    cpu: cpu_cores
+    memory: "~{memory_gb} GB"
+  }
+}
+
+task download_gwaslab_test_data {
+  meta {
+    author: "Taylor Firman"
+    email: "tfirman@fredhutch.org"
+    description: "Downloads a small example GWAS summary statistics file from the GWASLab repository for testing GWAS summary statistics QC and visualization"
+    url: "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-testdata/ww-testdata.wdl"
+    outputs: {
+        sumstats: "Small (64 row) GWAS summary statistics TSV with intentionally messy records (duplicates, multiallelic variants, malformed IDs) for exercising QC, genome build GRCh37/hg19"
+    }
+  }
+
+  parameter_meta {
+    cpu_cores: "Number of CPU cores to use for downloading"
+    memory_gb: "Memory allocation in GB for the task"
+    docker_image: "Docker image to use for this task"
+  }
+
+  input {
+    Int cpu_cores = 1
+    Int memory_gb = 2
+    String docker_image = "getwilds/samtools:1.11"
+  }
+
+  command <<<
+    set -eo pipefail
+
+    # Pinned to a specific GWASLab commit so the test data cannot change under us
+    BASE_URL="https://raw.githubusercontent.com/Cloufield/gwaslab/8657d6880508023ad7906cbd0888daa0ea76f234/examples/0_sample_data/toy_data"
+
+    echo "Downloading GWASLab example summary statistics..."
+    timeout 300 wget --tries=3 --waitretry=5 --timeout=30 --retry-connrefused -nv --no-check-certificate \
+      -O "gwaslab_dirty_sumstats.tsv" "${BASE_URL}/dirty_sumstats.tsv"
+
+    # Fail early if the download is empty
+    test -s gwaslab_dirty_sumstats.tsv
+
+    echo "Test data preparation complete"
+    ls -la gwaslab_dirty_sumstats.tsv
+  >>>
+
+  output {
+    File sumstats = "gwaslab_dirty_sumstats.tsv"
   }
 
   runtime {
