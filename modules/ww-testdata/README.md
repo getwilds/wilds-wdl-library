@@ -799,7 +799,7 @@ Downloads and prepares a 1000 Genomes reference panel subset for GLIMPSE2 testin
 
 **Inputs**:
 - `chromosome` (String): Chromosome to download (default: "chr1")
-- `region` (String): Genomic region to extract (default: "chr1:1-10000000"). Must match the chromosome parameter.
+- `region` (String): Genomic region to extract (default: "chr1:1-2000000"). Must match the chromosome parameter.
 - `exclude_samples` (String): Comma-separated list of samples to exclude, useful for leave-one-out validation (default: "NA12878")
 - `cpu_cores` (Int): CPU allocation (default: 2)
 - `memory_gb` (Int): Memory allocation (default: 8)
@@ -821,7 +821,7 @@ Downloads low-coverage sequencing data from 1000 Genomes and extracts a VCF with
 
 **Inputs**:
 - `chromosome` (String): Chromosome to download (default: "chr1"). Note: Phase 3 data uses numeric chromosome names (1-22).
-- `region` (String): Genomic region to extract (default: "chr1:1-10000000"). Must match the chromosome parameter.
+- `region` (String): Genomic region to extract (default: "chr1:1-2000000"). Must match the chromosome parameter.
 - `sample_name` (String): Sample to extract from 1000 Genomes (default: "NA12878")
 - `cpu_cores` (Int): CPU allocation (default: 2)
 - `memory_gb` (Int): Memory allocation (default: 4)
@@ -959,7 +959,7 @@ Downloads high-coverage truth genotypes from 1000 Genomes for GLIMPSE2 concordan
 
 **Inputs**:
 - `chromosome` (String): Chromosome to download (default: "chr1")
-- `region` (String): Genomic region to extract (default: "chr1:1-10000000"). Must match the chromosome parameter.
+- `region` (String): Genomic region to extract (default: "chr1:1-2000000"). Must match the chromosome parameter.
 - `sample_name` (String): Sample to extract as truth (default: "NA12878"). Must be in the high-coverage dataset.
 - `cpu_cores` (Int): CPU allocation (default: 2)
 - `memory_gb` (Int): Memory allocation (default: 4)

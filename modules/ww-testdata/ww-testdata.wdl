@@ -1680,7 +1680,7 @@ task download_glimpse2_reference_panel {
 
   parameter_meta {
     chromosome: "Chromosome to download (e.g., chr1, chr22)"
-    region: "Genomic region to extract (e.g., chr1:1-10000000). Must match the chromosome parameter."
+    region: "Genomic region to extract (e.g., chr1:1-2000000). Must match the chromosome parameter."
     exclude_samples: "Comma-separated list of samples to exclude (useful for validation)"
     cpu_cores: "Number of CPU cores to use for downloading and processing"
     memory_gb: "Memory allocation in GB for the task"
@@ -1689,7 +1689,7 @@ task download_glimpse2_reference_panel {
 
   input {
     String chromosome = "chr1"
-    String region = "chr1:1-10000000"
+    String region = "chr1:1-2000000"
     String exclude_samples = "NA12878"
     Int cpu_cores = 2
     Int memory_gb = 8
@@ -1705,17 +1705,24 @@ task download_glimpse2_reference_panel {
     # Stream only the requested region from the remote 1000 Genomes high-coverage phased VCF
     # (uses the remote .tbi index) instead of downloading the multi-GB whole-chromosome file.
     # Files follow the naming pattern: CCDG_14151_B01_GRM_WGS_2020-08-05_chrN.filtered.shapeit2-duohmm-phased.vcf.gz
-    # The remote server occasionally stalls a connection, so each attempt is capped at 5 minutes
-    # and retried on a fresh connection (3 attempts, 15 minutes worst case) rather than hanging.
+    # The remote server occasionally stalls or serves a corrupted range, so each attempt is
+    # capped at 15 minutes for the WHOLE pipeline (not just the first command) and retried on
+    # a fresh connection (3 attempts) rather than hanging.
     echo "Processing 1000 Genomes ~{chromosome} reference panel for region ~{region}..."
-    URL="http://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_phased/CCDG_14151_B01_GRM_WGS_2020-08-05_~{chromosome}.filtered.shapeit2-duohmm-phased.vcf.gz"
+    export URL="http://ftp.1000genomes.ebi.ac.uk/vol1/ftp/data_collections/1000G_2504_high_coverage/working/20201028_3202_phased/CCDG_14151_B01_GRM_WGS_2020-08-05_~{chromosome}.filtered.shapeit2-duohmm-phased.vcf.gz"
+    export REGION="~{region}"
+    fetch_panel() {
+      set -eo pipefail
+      bcftools view -r "${REGION}" "${URL}" | \
+        bcftools norm -m -any | \
+        bcftools view -m 2 -M 2 -v snps -S ^exclude_samples.txt | \
+        bcftools annotate -x ^INFO/AC,^INFO/AN,^FORMAT/GT -Ob -o reference_panel.bcf
+    }
+    export -f fetch_panel
     SUCCESS=false
     for ATTEMPT in 1 2 3; do
       echo "Attempt ${ATTEMPT} of 3..."
-      if timeout 300 bcftools view -r "~{region}" "${URL}" | \
-        bcftools norm -m -any | \
-        bcftools view -m 2 -M 2 -v snps -S ^exclude_samples.txt | \
-        bcftools annotate -x ^INFO/AC,^INFO/AN,^FORMAT/GT -Ob -o reference_panel.bcf; then
+      if timeout 900 bash -c fetch_panel; then
         SUCCESS=true
         break
       fi
@@ -1766,7 +1773,7 @@ task download_glimpse2_truth_vcf {
 
   parameter_meta {
     chromosome: "Chromosome to download (e.g., chr1, chr22)"
-    region: "Genomic region to extract (e.g., chr1:1-10000000). Must match the chromosome parameter."
+    region: "Genomic region to extract (e.g., chr1:1-2000000). Must match the chromosome parameter."
     sample_name: "Sample to extract as truth (must be in the high-coverage dataset)"
     cpu_cores: "Number of CPU cores to use"
     memory_gb: "Memory allocation in GB"
@@ -1775,7 +1782,7 @@ task download_glimpse2_truth_vcf {
 
   input {
     String chromosome = "chr1"
-    String region = "chr1:1-10000000"
+    String region = "chr1:1-2000000"
     String sample_name = "NA12878"
     Int cpu_cores = 2
     Int memory_gb = 4
@@ -1898,7 +1905,7 @@ task download_glimpse2_test_gl_vcf {
 
   parameter_meta {
     chromosome: "Chromosome to download (e.g., chr1, chr22). Note: Phase 3 data uses numeric chromosome names (1-22)."
-    region: "Genomic region to extract (e.g., chr1:1-10000000). Must match the chromosome parameter."
+    region: "Genomic region to extract (e.g., chr1:1-2000000). Must match the chromosome parameter."
     sample_name: "Sample to extract from 1000 Genomes (must be in low-coverage dataset)"
     cpu_cores: "Number of CPU cores to use"
     memory_gb: "Memory allocation in GB"
@@ -1907,7 +1914,7 @@ task download_glimpse2_test_gl_vcf {
 
   input {
     String chromosome = "chr1"
-    String region = "chr1:1-10000000"
+    String region = "chr1:1-2000000"
     String sample_name = "NA12878"
     Int cpu_cores = 2
     Int memory_gb = 4

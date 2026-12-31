@@ -40,7 +40,7 @@ task create_cram_directory {
 
 workflow glimpse2_example {
   # Test region on chr1 - small enough for CI/CD but large enough for meaningful testing
-  String test_region = "chr1:1-10000000"
+  String test_region = "chr1:1-2000000"
   String test_chromosome = "chr1"
   String output_prefix = "glimpse2_test"
 

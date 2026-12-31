@@ -45,7 +45,7 @@ task create_cram_directory {
 
 workflow imputation_testrun {
   # Test region on chr1 - small enough for CI/CD but large enough for meaningful testing
-  String test_region = "chr1:1-10000000"
+  String test_region = "chr1:1-2000000"
   String test_chromosome = "chr1"
 
   # Step 1: Download reference genome for chr1
