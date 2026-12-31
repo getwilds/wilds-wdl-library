@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "dependencies": {
+    "ww_dropletutils": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-dropletutils"
+      },
+      "checksum": "sha256:9ae8995dc6859f118975e32d4fc93f0dc056a13356d454982db69a8e4f9e3160",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_scater": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-scater"
+      },
+      "checksum": "sha256:008a18f47497a3a61cce4af8c4c5519d7b1b8d77d08228955969363d9bd730d3",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_scran": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-scran"
+      },
+      "checksum": "sha256:803759cb052b5ca3b6968e432b6939b414691f5ae0e494b6b743ac8b14b606a0",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_singler": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-singler"
+      },
+      "checksum": "sha256:8ff1b09e5cd4ef4488ecf218b155f29ad30a719dc855a437483e4228d0d996e7",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    }
+  }
+}

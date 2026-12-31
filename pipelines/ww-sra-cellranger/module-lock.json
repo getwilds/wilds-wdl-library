@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "dependencies": {
+    "ww_cellbender": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-cellbender"
+      },
+      "checksum": "sha256:787e8e1b3b0756641e6dab36d5fdc9ff1bb7ebc3ea74aa036a1f49b546d8b2df",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_cellranger": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-cellranger"
+      },
+      "checksum": "sha256:097579ee3d599f6c37783c1a71aa1dbf0ae38bf30a2e0141e7e3f93e91f34b65",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    },
+    "ww_sra": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-sra"
+      },
+      "checksum": "sha256:fc89e7c9e2d175a247f49ffb986dca085b80129c280af38bdcc94dde1eca7641",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    }
+  }
+}

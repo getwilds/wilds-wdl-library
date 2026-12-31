@@ -270,19 +270,15 @@ miniwdl check testrun.wdl
 
 # Linting with sprocket (ignoring things we don't care about)
 sprocket lint \
-  -e TodoComment \
-  -e ContainerUri \
-  -e TrailingComma \
-  -e CommentWhitespace \
-  -e UnusedInput \
+  --off FlaggedComment \
+  --off ContainerUri \
+  --off UnusedInput \
   ww-toolname.wdl
 
 sprocket lint \
-  -e TodoComment \
-  -e ContainerUri \
-  -e TrailingComma \
-  -e CommentWhitespace \
-  -e UnusedInput \
+  --off FlaggedComment \
+  --off ContainerUri \
+  --off UnusedInput \
   testrun.wdl
 
 # Test running (use testrun.wdl for execution tests)
@@ -315,6 +311,14 @@ make run_sprocket TYPE=modules
 # testrun_hpc.wdl when present and fall back to testrun.wdl otherwise:
 make run_sprocket NAME=ww-toolname TARGET=hpc
 ```
+
+**Pipeline lockfiles (Sprocket 0.35.0+):** a pipeline's `module.json` lists its module dependencies, which Sprocket verifies by signature. Each pipeline commits a `module-lock.json` that records the WILDS signing key as trusted, because `sprocket run` cannot accept a new signer on its own. When you add a pipeline, generate its lockfile and commit it:
+
+```bash
+sprocket dev module lock --trust-mode tofu --manifest-path pipelines/ww-pipeline-name
+```
+
+`--trust-mode tofu` trusts a signer the first time it is seen and still refuses later signer changes. Modules have no dependencies, so they do not need a lockfile.
 
 The Makefile automatically handles:
 - Proper entrypoint naming for sprocket (`{module}_example`)

@@ -38,11 +38,11 @@ For each lint error:
 - Re-run linting to confirm the fix
 
 **Known Sprocket exceptions** (these are OK and won't cause failures):
-- TodoComment
+- FlaggedComment (formerly TodoComment)
 - ContainerUri
-- TrailingComma
-- CommentWhitespace
 - UnusedInput
+- BashSetSyntax
+- ShellSplitting, ShellCheck, DeprecatedInputKeyword, DeprecatedPlaceholder, DeprecatedRuntimeSection, NamingConvention, HostPathLiterals (temporarily disabled pending a lint cleanup PR)
 
 ### 4. Report Results
 

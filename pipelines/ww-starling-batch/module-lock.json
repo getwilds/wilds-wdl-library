@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "dependencies": {
+    "ww_starling": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-starling"
+      },
+      "checksum": "sha256:98e4354008d2d2aa22b11af7d6bf6ae1e6129b376b9d1c92e86e5fb487a01326",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    }
+  }
+}

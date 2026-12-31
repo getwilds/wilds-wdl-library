@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "dependencies": {
+    "ww_pairtree": {
+      "source": {
+        "git": "https://github.com/getwilds/wilds-wdl-library",
+        "sha": "95aace586abd48607aca28867b334557922db956",
+        "selector": {
+          "branch": "main"
+        },
+        "path": "modules/ww-pairtree"
+      },
+      "checksum": "sha256:25ab160d2e307d211e4846362075fe37bf1917f62722e21fac4d79c35d49435a",
+      "signer": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC3sRRBlhTgqxLuh5LVHMlnX9sHPzS4CEPLugl+y2HBY",
+      "dependencies": {}
+    }
+  }
+}
