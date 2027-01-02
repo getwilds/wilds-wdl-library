@@ -219,39 +219,69 @@ volcano_plot <- ggplot(volcano_data, aes(x=log2FoldChange, y=log10padj, color=si
 ggsave(paste0(opt$output_prefix, "_volcano.pdf"), volcano_plot, width=8, height=6)
 
 # Create heatmap of top differentially expressed genes
+heatmap_file <- paste0(opt$output_prefix, "_heatmap.pdf")
+heatmap_message <- "No significant differentially expressed genes found"
+heatmap_data_z <- NULL
+
 if (nrow(sig_genes) > 0) {
-  cat("Creating heatmap of top differentially expressed genes...\n")
   # Get top 50 genes or all significant genes if fewer
   top_genes <- rownames(sig_genes)[1:min(50, nrow(sig_genes))]
-  heatmap_data <- assay(vsd)[top_genes, ]
-  
-  # Scale rows
-  heatmap_data_z <- t(scale(t(heatmap_data)))
-  
+  heatmap_data <- assay(vsd)[top_genes, , drop=FALSE]
+
+  # Genes with zero variance across samples (e.g. very low counts, identical
+  # after transformation) produce NaN when z-scored and crash hclust, so drop them
+  gene_sds <- apply(heatmap_data, 1, sd)
+  keep_genes <- !is.na(gene_sds) & gene_sds > 0
+  if (sum(!keep_genes) > 0) {
+    cat("Removing", sum(!keep_genes), "zero-variance gene(s) from heatmap\n")
+  }
+  heatmap_data <- heatmap_data[keep_genes, , drop=FALSE]
+
+  # Clustering needs at least 2 genes and 2 samples
+  if (nrow(heatmap_data) >= 2 && ncol(heatmap_data) >= 2) {
+    # Scale rows
+    heatmap_data_z <- t(scale(t(heatmap_data)))
+  } else {
+    heatmap_message <- "Too few variable significant genes to draw a heatmap"
+  }
+}
+
+heatmap_done <- FALSE
+if (!is.null(heatmap_data_z)) {
+  cat("Creating heatmap of top differentially expressed genes...\n")
+
   # Create annotation for samples
   anno_col <- data.frame(Condition = sample_metadata[[opt$condition_column]])
-  rownames(anno_col) <- colnames(heatmap_data)
-  
-  # Create heatmap
-  pheatmap(
-    heatmap_data_z,
-    annotation_col = anno_col,
-    clustering_distance_rows = "correlation",
-    clustering_distance_cols = "correlation",
-    show_rownames = TRUE,
-    show_colnames = TRUE,
-    fontsize_row = 8,
-    color = colorRampPalette(rev(brewer.pal(11, "RdBu")))(255),
-    filename = paste0(opt$output_prefix, "_heatmap.pdf"),
-    width = 8,
-    height = 10
-  )
-} else {
-  cat("No significant genes found for heatmap.\n")
-  # Create empty heatmap file
-  pdf(paste0(opt$output_prefix, "_heatmap.pdf"), width=8, height=6)
+  rownames(anno_col) <- colnames(heatmap_data_z)
+
+  # A failed heatmap should not fail the whole analysis, so fall back to a placeholder
+  heatmap_done <- tryCatch({
+    pheatmap(
+      heatmap_data_z,
+      annotation_col = anno_col,
+      clustering_distance_rows = "correlation",
+      clustering_distance_cols = "correlation",
+      show_rownames = TRUE,
+      show_colnames = TRUE,
+      fontsize_row = 8,
+      color = colorRampPalette(rev(brewer.pal(11, "RdBu")))(255),
+      filename = heatmap_file,
+      width = 8,
+      height = 10
+    )
+    TRUE
+  }, error = function(e) {
+    cat("WARNING: heatmap generation failed:", conditionMessage(e), "\n")
+    heatmap_message <<- "Heatmap generation failed (see task log)"
+    FALSE
+  })
+}
+
+if (!heatmap_done) {
+  cat(heatmap_message, "- writing placeholder heatmap.\n")
+  pdf(heatmap_file, width=8, height=6)
   plot.new()
-  text(0.5, 0.5, "No significant differentially expressed genes found")
+  text(0.5, 0.5, heatmap_message)
   dev.off()
 }
 

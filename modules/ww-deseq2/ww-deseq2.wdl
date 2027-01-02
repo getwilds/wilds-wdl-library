@@ -144,7 +144,7 @@ task run_deseq2 {
     set -eo pipefail
 
     curl -so deseq2_analysis.R \
-      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/main/modules/ww-deseq2/deseq2_analysis.R"
+      "https://raw.githubusercontent.com/getwilds/wilds-wdl-library/refs/heads/fix-deseq2-heatmap-zero-variance/modules/ww-deseq2/deseq2_analysis.R"
 
     Rscript deseq2_analysis.R \
       --counts_file="~{counts_matrix}" \

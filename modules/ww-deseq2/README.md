@@ -81,7 +81,7 @@ This ensures the analysis works reliably across diverse dataset sizes, from smal
 - `deseq2_normalized_counts` (File): DESeq2 normalized count values for all samples
 - `deseq2_pca_plot` (File): Principal Component Analysis plot showing sample clustering
 - `deseq2_volcano_plot` (File): Volcano plot showing log fold change vs. statistical significance
-- `deseq2_heatmap` (File): Heatmap visualization of differentially expressed genes
+- `deseq2_heatmap` (File): Heatmap visualization of differentially expressed genes (top 50 significant genes, zero-variance genes excluded). A placeholder PDF with an explanatory message is written instead if there are no significant genes, too few variable genes to cluster, or heatmap generation fails
 - `deseq2_ma_plot` (File): MA plot showing log fold change vs. mean expression (unshrunken)
 - `deseq2_ma_plot_shrunk` (File): MA plot with shrunken log fold changes (empty if shrinkage not applied)
 - `deseq2_results_shrunk` (File): DESeq2 results with shrunken log fold changes (empty if shrinkage not applied)
